@@ -1,6 +1,7 @@
+import { formatBsDateLong } from '../utils/nepaliDate';
 import React from 'react';
 import { AuditData, CalculatedReport } from '../types/audit';
-import { calculateFixedAssetAmounts, formatNPR, checkAuditDataCompleteness, getFixedAssetAdditions } from '../utils/auditCalculations';
+import { calculateFixedAssetAmounts, calculateVatRunningPayable, formatNPR, checkAuditDataCompleteness, getFixedAssetAdditions } from '../utils/auditCalculations';
 import { Printer, Download, ArrowLeft, CheckCircle2, FileText, Stamp, AlertTriangle, Lock } from 'lucide-react';
 
 interface AuditReportPreviewProps {
@@ -32,7 +33,8 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
   const currentFormat = data.auditTemplateType || 'D2';
   const currentFY = data.client.currentFiscalYear;
   const prevFY = data.client.previousFiscalYear;
-  const asAtDate = data.client.reportingPeriodEnd;
+  const vatRunningPayable = calculateVatRunningPayable(data.vatReconciliation);
+  const asAtDate = formatBsDateLong(data.client.reportingPeriodEnd, { withAd: true });
 
   return (
     <div className="space-y-6">
@@ -193,7 +195,7 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
                 {data.client.regdNo && (
                   <>
                     <span>•</span>
-                    <span>दर्ता नं. (Regd): <strong>{data.client.regdNo}</strong></span>
+                    <span>दर्ता नं. (Regd): <strong>{data.client.regdNo}</strong>{data.client.regdDate && <> ({formatBsDateLong(data.client.regdDate)})</>}</span>
                   </>
                 )}
               </div>
@@ -272,7 +274,7 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
                 <p className="text-xs text-slate-600">{data.auditor.address} • PAN: {data.auditor.panNo}</p>
               </div>
               <div className="text-right text-xs">
-                <p><strong>Date (मिति):</strong> {data.auditor.reportDate || '2082-04-10'}</p>
+                <p><strong>Date (मिति):</strong> {formatBsDateLong(data.auditor.reportDate)}</p>
                 <p><strong>Place (स्थान):</strong> {data.auditor.reportPlace || 'Kathmandu, Nepal'}</p>
               </div>
             </div>
@@ -561,7 +563,7 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
           <div className="mt-8 pt-6 border-t-2 border-slate-900 flex justify-between items-end font-sans">
             <div>
               <p className="text-xs">
-                <strong>Date (मिति):</strong> {data.auditor.reportDate || '2082-04-10'}
+                <strong>Date (मिति):</strong> {formatBsDateLong(data.auditor.reportDate)}
               </p>
               <p className="text-xs">
                 <strong>Place (स्थान):</strong> {data.auditor.reportPlace || 'Kathmandu, Nepal'}
@@ -2059,11 +2061,10 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-300 font-mono text-[8.5px]">
-                  {data.vatReconciliation.map((m) => {
+                  {data.vatReconciliation.map((m, vatIndex) => {
                     const discountSales = m.discountedSales !== undefined ? m.discountedSales : (m.vatFreeSales || 0);
                     const discountPur = m.discountedPurchase !== undefined ? m.discountedPurchase : (m.vatFreePurchase || 0);
-                    const calcNet = ((m.salesVat || 0) + (m.thapGhatSalesVat || 0)) - ((m.purchaseVat || 0) + (m.thapGhatPurchaseVat || 0));
-                    const payVal = m.payable !== undefined ? m.payable : calcNet;
+                    const payVal = vatRunningPayable[vatIndex];
 
                     return (
                       <tr key={m.monthName}>
@@ -2111,7 +2112,7 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
                     </td>
                     <td className="py-1.5 px-1 text-right border-r border-slate-800 font-bold">
                       {(() => {
-                        const totPay = data.vatReconciliation.reduce((s, m) => s + (m.payable || 0), 0);
+                        const totPay = vatRunningPayable.length ? vatRunningPayable[vatRunningPayable.length - 1] : 0;
                         return totPay < 0 ? `(${formatNPR(Math.abs(totPay))})` : (totPay > 0 ? formatNPR(totPay) : '-');
                       })()}
                     </td>

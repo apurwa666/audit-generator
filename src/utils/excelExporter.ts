@@ -1,9 +1,11 @@
 import * as XLSX from 'xlsx';
 import { AuditData, CalculatedReport, DaybookEntry, DaybookMonthData } from '../types/audit';
 import { calculateAllDaybookMonths, calculateDaybook, getDefaultDaybookData } from './daybookCalculations';
-import { calculateFixedAssetAmounts, getFixedAssetAdditions } from './auditCalculations';
+import { calculateFixedAssetAmounts, calculateVatRunningPayable, getFixedAssetAdditions } from './auditCalculations';
+import { formatBsDateLong } from './nepaliDate';
 
 export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
+  const periodEnd = formatBsDateLong(data.client.reportingPeriodEnd, { withAd: true });
   const wb = XLSX.utils.book_new();
 
   // 1. Balance Sheet Sheet
@@ -12,7 +14,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     [data.client.address],
     [`PAN: ${data.client.panNo || 'N/A'}`],
     ['STATEMENT OF FINANCIAL POSITION / BALANCE SHEET (वासलात)'],
-    [`As at ${data.client.reportingPeriodEnd}`],
+    [`As at ${periodEnd}`],
     [''],
     ['Particulars (विवरण)', 'Schedule (अनुसूची)', `F.Y. ${data.client.currentFiscalYear} (रु.)`, `F.Y. ${data.client.previousFiscalYear} (रु.)`],
     ['CAPITAL & LIABILITIES (पूँजी तथा दायित्व)'],
@@ -65,7 +67,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   const tradingRows = [
     [data.client.entityName.toUpperCase()],
     ['TRADING ACCOUNT / STATEMENT OF COST OF SALES (व्यापार हिसाब)'],
-    [`For the year ended ${data.client.reportingPeriodEnd}`],
+    [`For the year ended ${periodEnd}`],
     [''],
     ['Particulars (विवरण)', `F.Y. ${data.client.currentFiscalYear} (रु.)`, `F.Y. ${data.client.previousFiscalYear} (रु.)`],
     ['Opening Stock (सुरु मौज्दात)', data.trading.openingStock, data.trading.previousYearOpeningStock],
@@ -87,7 +89,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   const plRows = [
     [data.client.entityName.toUpperCase()],
     ['STATEMENT OF PROFIT OR LOSS (नाफा नोक्सान हिसाब)'],
-    [`For the year ended ${data.client.reportingPeriodEnd}`],
+    [`For the year ended ${periodEnd}`],
     [''],
     ['Particulars (विवरण)', 'Schedule (अनुसूची)', `F.Y. ${data.client.currentFiscalYear} (रु.)`, `F.Y. ${data.client.previousFiscalYear} (रु.)`],
     ['Gross Profit from Trading (व्यापार हिसाबबाट आएको कुल नाफा)', '', report.grossProfitCurrent, report.grossProfitPrevious],
@@ -111,7 +113,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   const cfRows = [
     [data.client.entityName.toUpperCase()],
     ['STATEMENT OF CASH FLOWS (नगद प्रवाह विवरण)'],
-    [`For the year ended ${data.client.reportingPeriodEnd}`],
+    [`For the year ended ${periodEnd}`],
     [''],
     ['Particulars (विवरण)', `F.Y. ${data.client.currentFiscalYear} (रु.)`, `F.Y. ${data.client.previousFiscalYear} (रु.)`],
     ['A. CASH FLOW FROM OPERATING ACTIVITIES (सञ्चालन क्रियाकलापबाट नगद प्रवाह)'],
@@ -144,7 +146,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   const equityRows = [
     [data.client.entityName.toUpperCase()],
     ['STATEMENT OF CHANGES IN EQUITY (स्वामित्व पूँजी परिवर्तन विवरण)'],
-    [`For the year ended ${data.client.reportingPeriodEnd}`],
+    [`For the year ended ${periodEnd}`],
     [''],
     ['F.Y. ' + data.client.currentFiscalYear + ' Current Year:'],
     ['Particulars', 'Proprietor Capital', 'Retained Earnings / Surplus', 'Total Equity'],
@@ -166,7 +168,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   const faRows = [
     [data.client.entityName.toUpperCase()],
     ['SCHEDULE 4: FIXED ASSETS & DEPRECIATION (स्थिर सम्पत्ति तथा ह्रासकट्टी विवरण)'],
-    [`Under Income Tax Act, 2058 (आयकर ऐन, २०५८ बमोजिम) as at ${data.client.reportingPeriodEnd}`],
+    [`Under Income Tax Act, 2058 (आयकर ऐन, २०५८ बमोजिम) as at ${periodEnd}`],
     [''],
     ['Particulars (विवरण)', 'Block (वर्ग)', 'Opening Balance (सुरु मौज्दात)', 'Additions (थप)', 'Disposals (बिक्री/कट्टी)', 'Total for Depreciation', 'Rate %', 'Depreciation Amount (ह्रासकट्टी)', 'Net Block / Closing Balance (खुद मौज्दात)'],
   ];
@@ -242,7 +244,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   const schedRows = [
     [data.client.entityName.toUpperCase()],
     ['FINANCIAL STATEMENT SCHEDULES (वित्तीय विवरणका सम्बन्धित अनुसूचीहरू)'],
-    [`As at ${data.client.reportingPeriodEnd}`],
+    [`As at ${periodEnd}`],
     [''],
     ['SCHEDULE 1: PROPRIETOR CAPITAL (स्वामित्व पूँजी)'],
     ['Particulars', `F.Y. ${data.client.currentFiscalYear}`, `F.Y. ${data.client.previousFiscalYear}`],
@@ -328,11 +330,11 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
       'Paid'
     ]
   ];
-  data.vatReconciliation.forEach(m => {
+  const vatRunningPayable = calculateVatRunningPayable(data.vatReconciliation);
+  data.vatReconciliation.forEach((m, vatIndex) => {
     const discSales = m.discountedSales !== undefined ? m.discountedSales : (m.vatFreeSales || 0);
     const discPur = m.discountedPurchase !== undefined ? m.discountedPurchase : (m.vatFreePurchase || 0);
-    const calcNet = ((m.salesVat || 0) + (m.thapGhatSalesVat || 0)) - ((m.purchaseVat || 0) + (m.thapGhatPurchaseVat || 0));
-    const payVal = m.payable !== undefined ? m.payable : calcNet;
+    const payVal = vatRunningPayable[vatIndex];
 
     vatRows.push([
       `${m.monthName} (${m.nepaliMonth || ''})`,
@@ -358,7 +360,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     report.totalPurchaseVatRec as any,
     totalDiscPur as any,
     (report.totalThapGhatPurchaseVatRec ?? data.vatReconciliation.reduce((s, m) => s + (m.thapGhatPurchaseVat || 0), 0)) as any,
-    data.vatReconciliation.reduce((s, m) => s + (m.payable || 0), 0) as any,
+    (vatRunningPayable.length ? vatRunningPayable[vatRunningPayable.length - 1] : 0) as any, // closing balance
     data.vatReconciliation.reduce((s, m) => s + (m.vatPaidToBank || 0), 0) as any
   ]);
 

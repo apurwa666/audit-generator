@@ -1,6 +1,6 @@
 import React from 'react';
 import { AuditData, CalculatedReport, VatMonthRecord } from '../types/audit';
-import { formatNPR } from '../utils/auditCalculations';
+import { calculateVatRunningPayable, formatNPR } from '../utils/auditCalculations';
 import { FileSpreadsheet, Sparkles, CheckCircle2, Calculator, ShoppingBag, ShoppingCart } from 'lucide-react';
 
 interface VatReconciliationSectionProps {
@@ -51,12 +51,10 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
     const updated = records.map((r) => {
       const salesVat = Math.round((r.taxableSales || 0) * 0.13 * 100) / 100;
       const purchaseVat = Math.round((r.taxablePurchase || 0) * 0.13 * 100) / 100;
-      const net = (salesVat + (r.thapGhatSalesVat || 0)) - (purchaseVat + (r.thapGhatPurchaseVat || 0));
       return {
         ...r,
         salesVat,
         purchaseVat,
-        payable: r.payable !== undefined && r.payable !== 0 ? r.payable : net,
         vatFreeSales: r.discountedSales || r.vatFreeSales || 0,
         vatFreePurchase: r.discountedPurchase || r.vatFreePurchase || 0,
       };
@@ -99,7 +97,9 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
   const totalThapGhatPurchaseVat =
     report.totalThapGhatPurchaseVatRec ?? records.reduce((s, m) => s + (m.thapGhatPurchaseVat || 0), 0);
 
-  const totalPayable = records.reduce((s, m) => s + (m.payable || 0), 0);
+  // Running balance: previous month's payable + (purchase VAT − sales VAT).
+  const runningPayable = calculateVatRunningPayable(records);
+  const closingPayable = runningPayable.length ? runningPayable[runningPayable.length - 1] : 0;
   const totalPaid = records.reduce((s, m) => s + (m.vatPaidToBank || 0), 0);
 
   return (
@@ -188,10 +188,8 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
 
             <tbody className="divide-y divide-slate-200 text-xs sm:text-sm font-mono">
               {records.map((m, index) => {
-                // Net calculated payable for hint / default
-                const calculatedNet =
-                  ((m.salesVat || 0) + (m.thapGhatSalesVat || 0)) -
-                  ((m.purchaseVat || 0) + (m.thapGhatPurchaseVat || 0));
+                const payable = runningPayable[index];
+                const previousPayable = index > 0 ? runningPayable[index - 1] : 0;
 
                 return (
                   <tr
@@ -298,18 +296,16 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
                       />
                     </td>
 
-                    {/* Payable (Editable, formatted in brackets if credit) */}
-                    <td className="py-1 px-1.5 text-right border-r border-slate-200 bg-amber-50/20">
-                      <input
-                        type="number"
-                        value={m.payable !== undefined ? m.payable : (calculatedNet || '')}
-                        onChange={(e) => updateRecord(index, 'payable', e.target.value)}
-                        placeholder="0.00"
-                        title={m.payable && m.payable < 0 ? `Credit: (${formatNPR(Math.abs(m.payable))})` : 'Payable'}
-                        className={`w-full text-right bg-amber-50/40 border border-slate-200 rounded font-bold ${
-                          (m.payable ?? calculatedNet) < 0 ? 'text-amber-800' : 'text-slate-900'
-                        } focus:border-amber-500 ${inputSize}`}
-                      />
+                    {/* Payable (calculated): previous month's payable + (purchase VAT − sales VAT) */}
+                    <td
+                      className={`py-1 px-2.5 text-right border-r border-slate-200 bg-amber-50/40 font-bold ${
+                        payable < 0 ? 'text-amber-800' : 'text-slate-900'
+                      }`}
+                      title={`${formatAccountingNPR(previousPayable)} (previous month) + ${formatNPR(
+                        (m.purchaseVat || 0) + (m.thapGhatPurchaseVat || 0)
+                      )} (purchase VAT) − ${formatNPR((m.salesVat || 0) + (m.thapGhatSalesVat || 0))} (sales VAT)`}
+                    >
+                      {formatAccountingNPR(payable)}
                     </td>
 
                     {/* Paid */}
@@ -363,8 +359,11 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
                 </td>
 
                 {/* Payable & Paid Totals */}
-                <td className="py-3 px-2 text-right border-r border-slate-700 text-amber-300 font-bold">
-                  {formatAccountingNPR(totalPayable)}
+                <td
+                  className="py-3 px-2 text-right border-r border-slate-700 text-amber-300 font-bold"
+                  title="Closing balance at the end of Ashadh (असार मसान्तको बाँकी)"
+                >
+                  {formatAccountingNPR(closingPayable)}
                 </td>
                 <td className="py-3 px-2 text-right text-slate-300">
                   {formatAccountingNPR(totalPaid)}

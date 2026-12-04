@@ -80,7 +80,7 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
                 Bank Interest Income (बैंक ब्याज आम्दानी)
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
                 <input
                   type="number"
                   value={data.otherIncome.bankInterest || ''}
@@ -101,7 +101,7 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
                 Miscellaneous Income (विविध आम्दानी)
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
                 <input
                   type="number"
                   value={data.otherIncome.miscellaneousIncome || ''}
@@ -130,7 +130,7 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
                 Interest on Loan (ऋणको ब्याज खर्च) *
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
                 <input
                   type="number"
                   value={data.finance.interestOnLoan || ''}
@@ -151,7 +151,7 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
                 Bank Service Charges (बैंक सेवा शुल्क)
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
                 <input
                   type="number"
                   value={data.finance.bankCharges || ''}

@@ -112,7 +112,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                   )}
                 </div>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
                   <input
                     type="number"
                     value={trading.useVatRegisterTotals ? report.totalTaxableSalesVatRec : (trading.sales || '')}
@@ -137,7 +137,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                   Previous Year Sales (अघिल्लो वर्षको बिक्री - F.Y. {data.client.previousFiscalYear})
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
                   <input
                     type="number"
                     value={trading.previousYearSales || ''}
@@ -163,7 +163,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                   Current Year Opening Stock (चालु वर्षको सुरु मौज्दात) *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
                   <input
                     type="number"
                     value={trading.openingStock || ''}
@@ -179,7 +179,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                   Previous Year Opening Stock (अघिल्लो वर्षको सुरु मौज्दात)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
                   <input
                     type="number"
                     value={trading.previousYearOpeningStock || ''}
@@ -217,7 +217,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                   )}
                 </div>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
                   <input
                     type="number"
                     value={trading.useVatRegisterTotals ? report.totalTaxablePurchaseVatRec : (trading.purchases || '')}
@@ -242,7 +242,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                   Previous Year Purchases (अघिल्लो वर्षको खरिद)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
                   <input
                     type="number"
                     value={trading.previousYearPurchases || ''}
@@ -268,7 +268,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                   Local Transportation / Freight (स्थानीय ढुवानी खर्च)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
                   <input
                     type="number"
                     value={trading.localTransportation || ''}
@@ -284,7 +284,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                   Direct Wages / Customs (प्रत्यक्ष ज्याला तथा भन्सार शुल्क)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
                   <input
                     type="number"
                     value={trading.directWages || ''}
@@ -315,7 +315,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                     Current Year Closing Stock (चालु वर्षको अन्तिम मौज्दात) *
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
                     <input
                       type="number"
                       value={trading.closingStock || ''}
@@ -331,7 +331,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                     Previous Year Closing Stock (अघिल्लो वर्षको अन्तिम मौज्दात)
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
                     <input
                       type="number"
                       value={trading.previousYearClosingStock || ''}

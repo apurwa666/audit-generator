@@ -116,7 +116,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Opening Capital (सुरुको पूँजी) *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
                   <input
                     type="number"
                     value={data.capital.openingCapital || ''}
@@ -137,7 +137,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Additional Investment (थप लगानी)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
                   <input
                     type="number"
                     value={data.capital.additionalInvestment || ''}
@@ -158,7 +158,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Proprietor's Drawings / Withdrawals (निजी खर्च / स्वामित्व निकासी)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
                   <input
                     type="number"
                     value={data.capital.withdrawalsDrawings || ''}
@@ -200,7 +200,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Opening Surplus / Retained Earnings (अघिल्लो वर्षसम्मको सञ्चित नाफा) *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
                   <input
                     type="number"
                     value={data.reserves.openingSurplus || ''}
@@ -239,7 +239,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                 Long Term Bank Loans (दीर्घकालीन बैंक ऋण)
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
                 <input
                   type="number"
                   value={data.nonCurrentLiabilities.longTermBankLoans || ''}
@@ -271,7 +271,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Sundry Creditors (साहुहरु / आपूर्तिकर्ता) *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
                   <input
                     type="number"
                     value={data.currentLiabilities.sundryCreditors || ''}
@@ -292,7 +292,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Bank Overdraft / Short-Term Loan (ओभरड्राफ्ट)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
                   <input
                     type="number"
                     value={data.currentLiabilities.bankOverdraft || ''}
@@ -313,7 +313,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Audit Fee Payable (लेखापरीक्षण शुल्क)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
                   <input
                     type="number"
                     value={data.currentLiabilities.auditFeePayable || ''}
@@ -334,7 +334,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   TDS on Audit Fee (लेखापरीक्षण TDS दायित्व)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
                   <input
                     type="number"
                     value={data.currentLiabilities.tdsOnAuditFeePayable || ''}
@@ -355,7 +355,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Interest Payable (तिर्न बाँकी ब्याज)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
                   <input
                     type="number"
                     value={data.currentLiabilities.interestPayable || ''}
@@ -376,7 +376,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Other Payables / Proprietor A/C (अन्य दायित्व)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
                   <input
                     type="number"
                     value={data.currentLiabilities.otherPayables || ''}
@@ -446,7 +446,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Cash & Bank Balance (नगद तथा बैंक मौज्दात - Schedule 4) *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
                   <input
                     type="number"
                     value={data.currentAssets.cashAndBank || ''}
@@ -481,7 +481,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Sundry Debtors & Receivables (असामीहरु / ग्राहकबाट उठ्नुपर्ने - Schedule 5) *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
                   <input
                     type="number"
                     value={data.currentAssets.sundryDebtors || ''}
@@ -519,7 +519,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   </label>
                 </div>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
                   <input
                     type="number"
                     value={
@@ -537,7 +537,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                     }
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize} ${
-                      data.currentAssets.useVatRegisterReceivable ? 'bg-slate-100 text-slate-800 cursor-not-allowed select-none' : ''
+                      data.currentAssets.useVatRegisterReceivable ? 'pr-24 bg-slate-100 text-slate-800 cursor-not-allowed select-none' : ''
                     }`}
                   />
                   {data.currentAssets.useVatRegisterReceivable && (
@@ -555,7 +555,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Advance Income Tax / TDS Receivable (अग्रिम आयकर तथा TDS)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
                   <input
                     type="number"
                     value={data.currentAssets.advanceIncomeTax || ''}
@@ -577,7 +577,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   Loans & Advances / Deposit (धरौटी तथा अन्य पेश्की)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
                   <input
                     type="number"
                     value={data.currentAssets.loansAndAdvances || ''}

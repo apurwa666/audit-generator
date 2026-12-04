@@ -1,4 +1,5 @@
 import { DaybookData, DaybookMonthData, DaybookEntry, VatTdsType, VatTdsAction } from '../types/audit';
+import { getDaysInBsMonth } from './nepaliDate';
 
 export interface NepaliMonthMeta {
   index: number;
@@ -86,21 +87,27 @@ export function computeVatTdsAdjustment(
   };
 }
 
+/** B.S. year a fiscal-year month falls in: Shrawan–Chaitra in the first year, Baisakh–Ashadh in the second. */
+export function getYearForFiscalMonth(monthMeta: NepaliMonthMeta, fiscalYear: string = '2081/82'): number {
+  const startYear = parseInt(fiscalYear.split('/')[0], 10) || 2081;
+  return monthMeta.index <= 8 ? startYear : startYear + 1;
+}
+
+/** Actual number of days in the month for that fiscal year (B.S. month lengths change every year). */
+export function getFiscalMonthDays(monthMeta: NepaliMonthMeta, fiscalYear: string = '2081/82'): number {
+  return getDaysInBsMonth(getYearForFiscalMonth(monthMeta, fiscalYear), Number(monthMeta.monthCode)) ?? monthMeta.defaultDays;
+}
+
 /**
- * Creates a clean, blank Daybook Month with empty rows matching the month's total days.
+ * Creates a clean, blank Daybook Month with one row per day of that B.S. month.
  * Row 0 is the Opening Balance row.
  */
 export function createBlankMonthData(
   monthMeta: NepaliMonthMeta,
   fiscalYear: string = '2081/82'
 ): DaybookMonthData {
-  // Determine year for the month based on BS fiscal year (e.g. '2081/82')
-  const parts = fiscalYear.split('/');
-  const startYear = parseInt(parts[0], 10) || 2081;
-  const endYear = parts[1] ? (parts[1].length === 2 ? Math.floor(startYear / 100) * 100 + parseInt(parts[1], 10) : parseInt(parts[1], 10)) : startYear + 1;
-  
-  // Shrawan to Chaitra are in startYear, Baisakh to Ashadh in endYear
-  const yearForMonth = monthMeta.index <= 8 ? startYear : endYear;
+  const yearForMonth = getYearForFiscalMonth(monthMeta, fiscalYear);
+  const totalDays = getFiscalMonthDays(monthMeta, fiscalYear);
 
   const entries: DaybookEntry[] = [];
 
@@ -130,7 +137,7 @@ export function createBlankMonthData(
   });
 
   // Daily blank rows: Day 1 to totalDays
-  for (let dayNum = 1; dayNum <= monthMeta.defaultDays; dayNum++) {
+  for (let dayNum = 1; dayNum <= totalDays; dayNum++) {
     const dayStr = dayNum < 10 ? `0${dayNum}` : `${dayNum}`;
     const dateStr = `${yearForMonth}/${monthCodeFormatted}/${dayStr}`;
 
@@ -162,7 +169,7 @@ export function createBlankMonthData(
     monthIndex: monthMeta.index,
     monthName: monthMeta.name,
     nepaliMonth: monthMeta.nepaliName,
-    totalDays: monthMeta.defaultDays,
+    totalDays,
     openingBank: 0,
     openingCash: 0,
     entries,

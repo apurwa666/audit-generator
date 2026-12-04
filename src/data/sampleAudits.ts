@@ -1,5 +1,6 @@
 import { AuditData } from '../types/audit';
 import { getDefaultDaybookData } from '../utils/daybookCalculations';
+import { fiscalYearEndBs, todayBs } from '../utils/nepaliDate';
 
 export const SAMPLE_D2_NS_STEEL: AuditData = {
   auditTemplateType: 'D2',
@@ -27,7 +28,7 @@ export const SAMPLE_D2_NS_STEEL: AuditData = {
     accountingStandard: 'Nepal Accounting Standards (NAS)',
     currentFiscalYear: '2080/81',
     previousFiscalYear: '2079/80',
-    reportingPeriodEnd: '31st Asadh 2081 (July 15, 2024)',
+    reportingPeriodEnd: '2081-03-31',
   },
   capital: {
     openingCapital: 2000000.0,
@@ -201,7 +202,7 @@ export const SAMPLE_D3_SAJHA_NIRMAN: AuditData = {
     accountingStandard: 'NAS for MEs (साना संस्थाको लागि नेपाल लेखामान)',
     currentFiscalYear: '2081/82',
     previousFiscalYear: '2080/81',
-    reportingPeriodEnd: '31st Ashadh 2082 (July 15, 2025)',
+    reportingPeriodEnd: '2082-03-31',
   },
   capital: {
     openingCapital: 5000000.0,
@@ -374,7 +375,7 @@ export const BLANK_AUDIT_TEMPLATE: AuditData = {
     membershipClass: 'Registered Auditor',
     auditorName: '',
     address: '',
-    reportDate: new Date().toISOString().split('T')[0],
+    reportDate: todayBs(),
     reportPlace: 'Kathmandu, Nepal',
     udinNumber: '',
   },
@@ -389,7 +390,7 @@ export const BLANK_AUDIT_TEMPLATE: AuditData = {
     accountingStandard: 'NAS for MEs (साना संस्थाको लागि नेपाल लेखामान)',
     currentFiscalYear: '2081/82',
     previousFiscalYear: '2080/81',
-    reportingPeriodEnd: '31st Ashadh 2082',
+    reportingPeriodEnd: fiscalYearEndBs('2081/82'),
   },
   capital: {
     openingCapital: 0,

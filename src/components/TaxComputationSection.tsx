@@ -107,7 +107,7 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
                 Manual Provision for Tax (म्यानुअल आयकर व्यवस्था)
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
                 <input
                   type="number"
                   value={settings.manualTaxProvision || ''}
@@ -125,7 +125,7 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
               Disallowed Interest U/S 14 (अस्वीकृत ब्याज - दफा १४)
             </label>
             <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
               <input
                 type="number"
                 value={data.finance.disallowedInterestSec14 || ''}

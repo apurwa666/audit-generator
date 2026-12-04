@@ -1,4 +1,4 @@
-import { AuditData, CalculatedReport } from '../types/audit';
+import { AuditData, CalculatedReport, VatMonthRecord } from '../types/audit';
 
 export interface FixedAssetCalculation {
   additions: number;
@@ -34,6 +34,22 @@ export function calculateFixedAssetAmounts(
   };
 }
 
+/**
+ * Payable column of the VAT reconciliation, month by month:
+ *   payable = previous month's payable (with its sign) + (purchase VAT − sales VAT)
+ * Purchase VAT includes Thap Ghat purchase VAT; sales VAT includes Thap Ghat sales VAT.
+ * The first month (Shrawan) starts from 0.
+ */
+export function calculateVatRunningPayable(records: VatMonthRecord[]): number[] {
+  let running = 0;
+  return records.map((m) => {
+    const purchaseVat = (m.purchaseVat || 0) + (m.thapGhatPurchaseVat || 0);
+    const salesVat = (m.salesVat || 0) + (m.thapGhatSalesVat || 0);
+    running = Math.round((running + purchaseVat - salesVat) * 100) / 100;
+    return running;
+  });
+}
+
 export function calculateAuditReport(data: AuditData): CalculatedReport {
   // 1. VAT Reconciliation Totals
   const totalTaxableSalesVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.taxableSales || 0), 0);
@@ -54,7 +70,9 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const totalPurchaseVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.purchaseVat || 0), 0);
   const totalThapGhatPurchaseVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.thapGhatPurchaseVat || 0), 0);
   const totalVatPaidVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.vatPaidToBank || 0), 0);
-  const totalPayableVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.payable || 0), 0);
+  // Closing balance of the running Payable column (Ashadh), not a sum of the running balances.
+  const vatRunningPayable = calculateVatRunningPayable(data.vatReconciliation);
+  const totalPayableVatRec = vatRunningPayable.length ? vatRunningPayable[vatRunningPayable.length - 1] : 0;
   const totalThapGhatVat = data.vatReconciliation.reduce((sum, m) => sum + (m.thapGhatVat || 0), 0);
 
   const netVatPayableOrReceivableVatRec =

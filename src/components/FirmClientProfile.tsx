@@ -12,6 +12,8 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { NepalAddressSelector } from './NepalAddressSelector';
+import { NepaliDateInput } from './NepaliDateInput';
+import { FiscalYearInput, fiscalYearFromStart, fiscalYearStart } from './FiscalYearInput';
 
 export const COMPANY_TYPE_OPTIONS = [
   {
@@ -431,15 +433,14 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
 
             {/* Report Date & Place - 2 Fields Row */}
             <div>
-              <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
-                प्रतिवेदन मिति (Report Date)
+              <label htmlFor="auditor-report-date" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+                प्रतिवेदन मिति (Report Date — वि.सं.)
               </label>
-              <input
-                type="text"
+              <NepaliDateInput
+                id="auditor-report-date"
                 value={auditor.reportDate}
-                onChange={(e) => updateAuditor('reportDate', e.target.value)}
-                placeholder="YYYY-MM-DD"
-                className={`w-full bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
+                onChange={(v) => updateAuditor('reportDate', v)}
+                className={`bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
               />
             </div>
 
@@ -607,19 +608,34 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
             />
           </div>
 
-          {/* Registration No & Date - Field 2 */}
+          {/* Registration No - Field 2 */}
           <div>
             <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
-              फर्म दर्ता नम्बर तथा मिति (Firm Regd. No. & Date)
+              फर्म दर्ता नम्बर (Firm Regd. No.)
             </label>
             <input
               type="text"
               value={client.regdNo}
               onChange={(e) => updateClient('regdNo', e.target.value)}
-              placeholder="दर्ता नम्बर तथा मिति (Regd. No. & Date)"
+              placeholder="दर्ता नम्बर (Regd. No.)"
               className={`w-full bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 shadow-2xs ${inputSize}`}
             />
           </div>
+
+          {/* Registration Date - Field 1 */}
+          <div>
+            <label htmlFor="client-regd-date" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+              फर्म दर्ता मिति (Firm Regd. Date — वि.सं.)
+            </label>
+            <NepaliDateInput
+              id="client-regd-date"
+              value={client.regdDate}
+              onChange={(v) => updateClient('regdDate', v)}
+              className={`bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 shadow-2xs ${inputSize}`}
+            />
+          </div>
+
+          <div className="hidden md:block" />
 
           {/* Client Address with Cascade Dropdowns - Full Width (1 Field) */}
           <div className="md:col-span-2">
@@ -635,43 +651,48 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
 
           {/* Current Fiscal Year - Field 1 */}
           <div>
-            <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+            <label htmlFor="client-current-fy" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
               चालु आर्थिक वर्ष (Current Fiscal Year) *
             </label>
-            <input
-              type="text"
+            <FiscalYearInput
+              id="client-current-fy"
               value={client.currentFiscalYear}
-              onChange={(e) => updateClient('currentFiscalYear', e.target.value)}
-              placeholder="आर्थिक वर्ष (Fiscal Year, उदा: 2080/081)"
-              className={`w-full bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-semibold focus:bg-white focus:ring-2 focus:ring-indigo-500 shadow-2xs ${inputSize}`}
+              onChange={(fy) => {
+                // Keep the comparative year one year behind the current year.
+                const start = fiscalYearStart(fy);
+                onClientChange({
+                  ...client,
+                  currentFiscalYear: fy,
+                  previousFiscalYear: start ? fiscalYearFromStart(start - 1) : client.previousFiscalYear,
+                });
+              }}
+              className={`bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-semibold focus:bg-white focus:ring-2 focus:ring-indigo-500 shadow-2xs ${inputSize}`}
             />
           </div>
 
           {/* Previous Fiscal Year - Field 2 */}
           <div>
-            <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+            <label htmlFor="client-previous-fy" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
               अघिल्लो आर्थिक वर्ष (Previous Fiscal Year) *
             </label>
-            <input
-              type="text"
+            <FiscalYearInput
+              id="client-previous-fy"
               value={client.previousFiscalYear}
-              onChange={(e) => updateClient('previousFiscalYear', e.target.value)}
-              placeholder="अघिल्लो आर्थिक वर्ष (Fiscal Year, उदा: 2079/080)"
-              className={`w-full bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 shadow-2xs ${inputSize}`}
+              onChange={(fy) => updateClient('previousFiscalYear', fy)}
+              className={`bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 shadow-2xs ${inputSize}`}
             />
           </div>
 
           {/* Reporting Period End - Field 1 */}
           <div>
-            <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
-              अडिट अवधि / वासलात मिति (As on Date / Period End)
+            <label htmlFor="client-period-end" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+              अडिट अवधि / वासलात मिति (As on Date / Period End — वि.सं.)
             </label>
-            <input
-              type="text"
+            <NepaliDateInput
+              id="client-period-end"
               value={client.reportingPeriodEnd}
-              onChange={(e) => updateClient('reportingPeriodEnd', e.target.value)}
-              placeholder="अन्तिम मिति (Period End Date, उदा: 2081 Asar 31)"
-              className={`w-full bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 shadow-2xs ${inputSize}`}
+              onChange={(v) => updateClient('reportingPeriodEnd', v)}
+              className={`bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 shadow-2xs ${inputSize}`}
             />
           </div>
 

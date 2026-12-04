@@ -13,6 +13,7 @@ import {
   computeVatTdsAdjustment,
 } from '../utils/daybookCalculations';
 import { formatNPR } from '../utils/auditCalculations';
+import { NepaliDateInput } from './NepaliDateInput';
 import {
   Printer,
   ChevronLeft,
@@ -362,7 +363,7 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
             >
               {NEPALI_MONTHS_CONFIG.map((m) => (
                 <option key={m.index} value={m.index} className="font-bold py-1">
-                  {m.index + 1}. {m.nepaliName} ({m.name}) — {m.defaultDays} दिन
+                  {m.index + 1}. {m.nepaliName} ({m.name}) — {daybook.months[m.index]?.totalDays ?? m.defaultDays} दिन
                 </option>
               ))}
             </select>
@@ -422,7 +423,7 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
                     सुरुवाती बैंक मौज्दात (Opening Bank Balance):
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">Rs.</span>
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rs.</span>
                     <input
                       type="number"
                       value={daybook.initialFiscalYearOpeningBank || ''}
@@ -437,7 +438,7 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
                     सुरुवाती नगद मौज्दात (Opening Cash Balance):
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">Rs.</span>
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rs.</span>
                     <input
                       type="number"
                       value={daybook.initialFiscalYearOpeningCash || ''}
@@ -624,12 +625,13 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
                         <span className="font-bold text-slate-800">{row.date}</span>
                       ) : (
                         <div className="space-y-1">
-                          <input
-                            type="text"
+                          <NepaliDateInput
+                            compact
+                            separator="/"
                             value={row.date}
-                            onChange={(e) => updateEntryCell(index, 'date', e.target.value)}
-                            placeholder="YYYY/MM/DD"
-                            className="w-full text-center bg-transparent border-0 focus:bg-white focus:ring-1 focus:ring-sky-500 rounded p-0.5 text-xs font-mono font-semibold"
+                            onChange={(v) => updateEntryCell(index, 'date', v)}
+                            ariaLabel={`मिति, पङ्क्ति ${index} (Date, row ${index})`}
+                            className="bg-white border border-slate-200 focus:ring-1 focus:ring-sky-500 rounded p-0.5 text-xs font-semibold"
                           />
                           <input
                             type="text"

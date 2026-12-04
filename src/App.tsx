@@ -1,3 +1,4 @@
+import { migrateLegacyDate } from './utils/nepaliDate';
 import React, { useState, useMemo, useEffect } from 'react';
 import { AuditData, AuditTab } from './types/audit';
 import { calculateAuditReport, checkAuditDataCompleteness } from './utils/auditCalculations';
@@ -49,7 +50,18 @@ export default function App() {
         const parsed = JSON.parse(saved);
         // If it was the old hardcoded sample, ignore so user starts with clean empty fields
         if (parsed && parsed.client?.entityName && parsed.client.entityName !== 'N.S. Steel Furniture Center') {
-          return parsed;
+          // Older saves held free-text or A.D. dates; convert them to B.S. YYYY-MM-DD where possible.
+          return {
+            ...parsed,
+            client: {
+              ...parsed.client,
+              regdDate: migrateLegacyDate(parsed.client.regdDate),
+              reportingPeriodEnd: migrateLegacyDate(parsed.client.reportingPeriodEnd),
+            },
+            auditor: parsed.auditor
+              ? { ...parsed.auditor, reportDate: migrateLegacyDate(parsed.auditor.reportDate) }
+              : parsed.auditor,
+          };
         }
       }
     } catch (err) {
