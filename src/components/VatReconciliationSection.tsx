@@ -244,6 +244,7 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
                 <td className="py-1 px-1.5 text-right border-r border-slate-200 bg-amber-50/40">
                   <input
                     type="number"
+                    data-allow-negative="true"
                     value={openingAmount || ''}
                     onChange={(e) =>
                       // Changing the figure needs a fresh confirmation.
