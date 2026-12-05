@@ -87,6 +87,37 @@ export function computeVatTdsAdjustment(
   };
 }
 
+/** A day row counts as a transaction once it has a description or an amount; blank day rows are hidden. */
+export function isDaybookEntryFilled(e: DaybookEntry): boolean {
+  if (e.day === 0 || e.paymentMode === 'opening') return false;
+  return Boolean(
+    (e.particulars && e.particulars.trim()) ||
+      (Number(e.receipts) || 0) !== 0 ||
+      (Number(e.payments) || 0) !== 0 ||
+      (Number(e.principalAmount) || 0) !== 0
+  );
+}
+
+/**
+ * Places an entry in date order within a month's entries (opening row stays first).
+ * Fills the blank row for that day when there is one; otherwise inserts after the
+ * last entry dated on or before it.
+ */
+export function placeDaybookEntry(entries: DaybookEntry[], entry: DaybookEntry): DaybookEntry[] {
+  const next = [...entries];
+  const blankIdx = next.findIndex((e, i) => i > 0 && e.date === entry.date && !isDaybookEntryFilled(e));
+  if (blankIdx > 0) {
+    next[blankIdx] = { ...entry, day: next[blankIdx].day };
+    return next;
+  }
+  let insertAt = 1;
+  for (let i = 1; i < next.length; i++) {
+    if ((next[i].date || '') <= entry.date) insertAt = i + 1;
+  }
+  next.splice(insertAt, 0, entry);
+  return next;
+}
+
 /** B.S. year a fiscal-year month falls in: Shrawan–Chaitra in the first year, Baisakh–Ashadh in the second. */
 export function getYearForFiscalMonth(monthMeta: NepaliMonthMeta, fiscalYear: string = '2081/82'): number {
   const startYear = parseInt(fiscalYear.split('/')[0], 10) || 2081;

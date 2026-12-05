@@ -1,34 +1,29 @@
 import React, { useState, useMemo } from 'react';
-import {
-  AuditData,
-  DaybookData,
-  DaybookEntry,
-  VatTdsType,
-  VatTdsAction,
-} from '../types/audit';
+import { AuditData, DaybookData, DaybookEntry, VatTdsType, VatTdsAction } from '../types/audit';
 import {
   calculateAllDaybookMonths,
   getDefaultDaybookData,
   NEPALI_MONTHS_CONFIG,
   computeVatTdsAdjustment,
+  isDaybookEntryFilled,
+  placeDaybookEntry,
 } from '../utils/daybookCalculations';
 import { formatNPR } from '../utils/auditCalculations';
 import { NepaliDateInput } from './NepaliDateInput';
+import { DaybookLedgerTable } from './DaybookLedgerTable';
 import {
   Printer,
   ChevronLeft,
   ChevronRight,
-  Calculator,
   RotateCcw,
   CheckCircle2,
   Building,
-  Banknote,
   FileSpreadsheet,
   Plus,
-  Trash2,
   Calendar,
-  Sparkles,
   Info,
+  Save,
+  X,
 } from 'lucide-react';
 
 interface DailyTransactionDaybookProps {
@@ -37,11 +32,44 @@ interface DailyTransactionDaybookProps {
   fontSize: 'normal' | 'large' | 'xlarge';
 }
 
-export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = ({
-  data,
-  onChange,
-  fontSize,
-}) => {
+type Direction = 'receipt' | 'payment';
+type EntryMode = 'bank' | 'cash' | 'contra_deposit' | 'contra_withdrawal';
+
+interface EntryForm {
+  date: string;
+  time: string;
+  voucherNo: string;
+  particulars: string;
+  direction: Direction;
+  mode: EntryMode;
+  amount: string;
+  taxType: VatTdsType;
+  taxRate: string;
+  taxAction: VatTdsAction;
+  lf: string;
+  remarks: string;
+}
+
+const blankForm = (date: string): EntryForm => ({
+  date,
+  time: '',
+  voucherNo: '',
+  particulars: '',
+  direction: 'receipt',
+  mode: 'bank',
+  amount: '',
+  taxType: 'none',
+  taxRate: '',
+  taxAction: 'add',
+  lf: '',
+  remarks: '',
+});
+
+const fieldLabel = 'block text-xs font-bold text-slate-700 mb-1';
+const fieldInput =
+  'w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-sky-500 focus:border-sky-500';
+
+export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = ({ data, onChange }) => {
   const currentFiscalYear = data.client?.currentFiscalYear || '2081/82';
 
   // Ensure 12-month data structure exists
@@ -56,219 +84,135 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
   const [selectedMonthIdx, setSelectedMonthIdx] = useState<number>(daybook.activeMonthIndex || 0);
 
   // Full calculation of all 12 months with carry-forward
-  const calculationResult = useMemo(() => {
-    return calculateAllDaybookMonths(daybook);
-  }, [daybook]);
+  const calculationResult = useMemo(() => calculateAllDaybookMonths(daybook), [daybook]);
 
   const activeProcessedMonth = calculationResult.processedMonths[selectedMonthIdx];
   const activeMonthSummary = calculationResult.monthSummaries[selectedMonthIdx];
+  const monthFirstDate = daybook.months[selectedMonthIdx]?.entries[0]?.date || '';
+  const monthPrefix = monthFirstDate.slice(0, 8); // e.g. '2081/04/'
 
-  // Helper to update daybook state
-  const updateDaybook = (updated: DaybookData) => {
-    onChange(updated);
+  // Entry form state
+  const [form, setForm] = useState<EntryForm>(() => blankForm(monthFirstDate));
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string>('');
+
+  const setField = <K extends keyof EntryForm>(key: K, value: EntryForm[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
+
+  const amountNum = parseFloat(form.amount) || 0;
+  const rateNum = parseFloat(form.taxRate) || 0;
+  const isContra = form.mode === 'contra_deposit' || form.mode === 'contra_withdrawal';
+  const adj = computeVatTdsAdjustment(amountNum, isContra ? 'none' : form.taxType, rateNum, form.taxAction);
+
+  const updateDaybook = (updated: DaybookData) => onChange(updated);
+
+  const resetForm = (date = monthFirstDate) => {
+    setForm(blankForm(date));
+    setEditingId(null);
+    setFormError('');
   };
 
   // Change Month via Dropdown
   const handleMonthChange = (newIdx: number) => {
     setSelectedMonthIdx(newIdx);
-    updateDaybook({
-      ...daybook,
-      activeMonthIndex: newIdx,
-    });
+    resetForm(daybook.months[newIdx]?.entries[0]?.date || '');
+    updateDaybook({ ...daybook, activeMonthIndex: newIdx });
   };
 
   // Initial Fiscal Year Opening Balances (Shrawan 1)
   const handleInitialOpeningChange = (field: 'bank' | 'cash', val: string) => {
     const num = parseFloat(val) || 0;
-    const updated: DaybookData = {
+    updateDaybook({
       ...daybook,
-      initialFiscalYearOpeningBank:
-        field === 'bank' ? num : daybook.initialFiscalYearOpeningBank || 0,
-      initialFiscalYearOpeningCash:
-        field === 'cash' ? num : daybook.initialFiscalYearOpeningCash || 0,
+      initialFiscalYearOpeningBank: field === 'bank' ? num : daybook.initialFiscalYearOpeningBank || 0,
+      initialFiscalYearOpeningCash: field === 'cash' ? num : daybook.initialFiscalYearOpeningCash || 0,
       openingBank: field === 'bank' ? num : daybook.openingBank || 0,
       openingCash: field === 'cash' ? num : daybook.openingCash || 0,
-    };
-    updateDaybook(updated);
-  };
-
-  // Update specific cell in the active month's entries
-  const updateEntryCell = (
-    entryIndex: number,
-    field: keyof DaybookEntry,
-    value: any
-  ) => {
-    const updatedMonths = [...daybook.months];
-    const monthEntries = [...updatedMonths[selectedMonthIdx].entries];
-    const entry = { ...monthEntries[entryIndex], [field]: value };
-
-    // Auto-calculate Net and Tax if Principal Amount or VAT/TDS settings change
-    if (
-      field === 'principalAmount' ||
-      field === 'vatTdsType' ||
-      field === 'vatTdsRate' ||
-      field === 'vatTdsAction'
-    ) {
-      const pAmt = field === 'principalAmount' ? parseFloat(value) || 0 : entry.principalAmount || 0;
-      const vType = field === 'vatTdsType' ? value : entry.vatTdsType || 'none';
-      const vRate = field === 'vatTdsRate' ? parseFloat(value) || 0 : entry.vatTdsRate || 0;
-      const vAction = field === 'vatTdsAction' ? value : entry.vatTdsAction || 'add';
-
-      const adj = computeVatTdsAdjustment(pAmt, vType, vRate, vAction);
-      entry.taxAmount = adj.taxAmount;
-      entry.vatTdsDetails = adj.detailsNote;
-
-      if (vType !== 'none' && pAmt > 0) {
-        if (entry.payments > 0 || vType === 'tds') {
-          entry.payments = adj.netAmount;
-        } else {
-          entry.receipts = adj.netAmount;
-        }
-      } else if (pAmt > 0 && entry.receipts === 0 && entry.payments === 0) {
-        entry.receipts = pAmt;
-      }
-    }
-
-    monthEntries[entryIndex] = entry;
-    updatedMonths[selectedMonthIdx] = {
-      ...updatedMonths[selectedMonthIdx],
-      entries: monthEntries,
-    };
-
-    updateDaybook({
-      ...daybook,
-      months: updatedMonths,
     });
   };
 
-  // Dedicated VAT/TDS configuration handler supporting any custom percentage rate
-  const handleVatTdsConfig = (
-    entryIndex: number,
-    updates: {
-      type?: VatTdsType;
-      rate?: number;
-      action?: VatTdsAction;
-    }
-  ) => {
-    const updatedMonths = [...daybook.months];
-    const monthEntries = [...updatedMonths[selectedMonthIdx].entries];
-    const entry = { ...monthEntries[entryIndex] };
-
-    const newType = updates.type !== undefined ? updates.type : (entry.vatTdsType || 'none');
-    const newRate = updates.rate !== undefined ? updates.rate : (entry.vatTdsRate ?? (newType === 'vat' ? 13 : newType === 'tds' ? 10 : 0));
-    const newAction = updates.action !== undefined ? updates.action : (entry.vatTdsAction || (newType === 'tds' ? 'deduct' : 'add'));
-
-    entry.vatTdsType = newType;
-    entry.vatTdsRate = newRate;
-    entry.vatTdsAction = newAction;
-
-    const pAmt = entry.principalAmount || 0;
-    const adj = computeVatTdsAdjustment(pAmt, newType, newRate, newAction);
-    entry.taxAmount = adj.taxAmount;
-    entry.vatTdsDetails = adj.detailsNote;
-
-    if (newType !== 'none' && pAmt > 0) {
-      if (entry.payments > 0 || newType === 'tds') {
-        entry.payments = adj.netAmount;
-        if (entry.receipts > 0) entry.receipts = 0;
-      } else {
-        entry.receipts = adj.netAmount;
-        if (entry.payments > 0) entry.payments = 0;
-      }
-    }
-
-    monthEntries[entryIndex] = entry;
-    updatedMonths[selectedMonthIdx] = {
-      ...updatedMonths[selectedMonthIdx],
-      entries: monthEntries,
-    };
-
-    updateDaybook({
-      ...daybook,
-      months: updatedMonths,
-    });
+  const writeMonthEntries = (entries: DaybookEntry[]) => {
+    const months = [...daybook.months];
+    months[selectedMonthIdx] = { ...months[selectedMonthIdx], entries };
+    updateDaybook({ ...daybook, months });
   };
 
-  // Add an extra entry for multiple transactions on the same day
-  const addExtraEntryForDay = (afterIndex: number, dayNum: number, dateStr: string) => {
-    const updatedMonths = [...daybook.months];
-    const monthEntries = [...updatedMonths[selectedMonthIdx].entries];
-
-    const newEntry: DaybookEntry = {
-      id: `m${selectedMonthIdx}-day${dayNum}-extra-${Date.now()}`,
-      day: dayNum,
-      date: dateStr,
-      time: '02:00 PM',
-      dateTime: `${dateStr} 02:00 PM`,
-      voucherNo: '',
-      particulars: '',
-      principalAmount: 0,
-      vatTdsType: 'none',
-      vatTdsRate: 0,
-      vatTdsAction: 'add',
-      taxAmount: 0,
-      vatTdsDetails: '',
-      lf: '',
-      receipts: 0,
-      payments: 0,
-      paymentMode: 'bank',
-      bankBalance: 0,
-      cashBalance: 0,
-      remarks: '',
-    };
-
-    monthEntries.splice(afterIndex + 1, 0, newEntry);
-    updatedMonths[selectedMonthIdx] = {
-      ...updatedMonths[selectedMonthIdx],
-      entries: monthEntries,
-    };
-
-    updateDaybook({
-      ...daybook,
-      months: updatedMonths,
-    });
-  };
-
-  // Clear or delete row
-  const deleteEntry = (index: number) => {
-    if (index === 0) {
-      alert('प्रारम्भिक मौज्दात (Opening Balance) मेटाउन मिल्दैन। रकम परिवर्तन गर्न सक्नुहुन्छ।');
+  const handleSave = () => {
+    if (!form.date || !form.date.startsWith(monthPrefix)) {
+      setFormError(`मिति यो महिनाभित्र हुनुपर्छ (Date must be within ${activeProcessedMonth.monthName}, ${monthPrefix}..).`);
+      return;
+    }
+    if (!form.particulars.trim()) {
+      setFormError('विवरण लेख्नुहोस् (Enter a description).');
+      return;
+    }
+    if (amountNum <= 0) {
+      setFormError('रकम लेख्नुहोस् (Enter an amount greater than 0).');
       return;
     }
 
-    const updatedMonths = [...daybook.months];
-    const monthEntries = [...updatedMonths[selectedMonthIdx].entries];
+    const taxType: VatTdsType = isContra ? 'none' : form.taxType;
+    const net = adj.netAmount;
+    // Contra entries carry the amount in Receipts; the mode decides which balance moves.
+    const isPayment = !isContra && form.direction === 'payment';
 
-    // If it's a base day row (total entries === totalDays + 1), just clear fields rather than deleting the day
-    if (monthEntries.length <= updatedMonths[selectedMonthIdx].totalDays + 1) {
-      monthEntries[index] = {
-        ...monthEntries[index],
-        voucherNo: '',
-        particulars: '',
-        principalAmount: 0,
-        vatTdsType: 'none',
-        vatTdsRate: 0,
-        taxAmount: 0,
-        vatTdsDetails: '',
-        lf: '',
-        receipts: 0,
-        payments: 0,
-        remarks: '',
-      };
-    } else {
-      // It's an extra row, can remove
-      monthEntries.splice(index, 1);
-    }
+    const existing = editingId
+      ? daybook.months[selectedMonthIdx].entries.find((e) => e.id === editingId)
+      : undefined;
 
-    updatedMonths[selectedMonthIdx] = {
-      ...updatedMonths[selectedMonthIdx],
-      entries: monthEntries,
+    const entry: DaybookEntry = {
+      id: editingId || `m${selectedMonthIdx}-e${Date.now()}`,
+      day: parseInt(form.date.slice(8), 10) || existing?.day || 1,
+      date: form.date,
+      time: form.time,
+      dateTime: `${form.date}${form.time ? ' ' + form.time : ''}`,
+      voucherNo: form.voucherNo.trim(),
+      particulars: form.particulars.trim(),
+      principalAmount: amountNum,
+      vatTdsType: taxType,
+      vatTdsRate: taxType === 'none' ? 0 : rateNum,
+      vatTdsAction: form.taxAction,
+      taxAmount: taxType === 'none' ? 0 : adj.taxAmount,
+      vatTdsDetails: taxType === 'none' ? '' : adj.detailsNote,
+      lf: form.lf.trim(),
+      receipts: isPayment ? 0 : net,
+      payments: isPayment ? net : 0,
+      paymentMode: form.mode,
+      remarks: form.remarks.trim(),
     };
 
-    updateDaybook({
-      ...daybook,
-      months: updatedMonths,
+    let entries = daybook.months[selectedMonthIdx].entries;
+    if (editingId) entries = entries.filter((e) => e.id !== editingId);
+    writeMonthEntries(placeDaybookEntry(entries, entry));
+    // Keep the same date ready for the next transaction of the day.
+    resetForm(form.date);
+  };
+
+  const handleEdit = (e: DaybookEntry) => {
+    const isPayment = (e.payments || 0) > 0;
+    setEditingId(e.id);
+    setFormError('');
+    setForm({
+      date: e.date,
+      time: e.time || '',
+      voucherNo: e.voucherNo || '',
+      particulars: e.particulars || '',
+      direction: isPayment ? 'payment' : 'receipt',
+      mode: e.paymentMode === 'opening' ? 'bank' : e.paymentMode,
+      amount: String(e.principalAmount || e.receipts || e.payments || ''),
+      taxType: e.vatTdsType || 'none',
+      taxRate: e.vatTdsType && e.vatTdsType !== 'none' ? String(e.vatTdsRate ?? '') : '',
+      taxAction: e.vatTdsAction || 'add',
+      lf: e.lf || '',
+      remarks: e.remarks || '',
     });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleDelete = (e: DaybookEntry) => {
+    if (!window.confirm(`"${e.particulars || e.voucherNo || e.date}" मेटाउने? (Delete this entry?)`)) return;
+    writeMonthEntries(daybook.months[selectedMonthIdx].entries.filter((x) => x.id !== e.id));
+    if (editingId === e.id) resetForm();
   };
 
   // Reset entire active month to blank entries
@@ -278,31 +222,27 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
         `के तपाईं ${activeProcessedMonth.nepaliMonth} (${activeProcessedMonth.monthName}) महिनाको सम्पूर्ण प्रविष्टि खाली गर्न चाहनुहुन्छ?`
       )
     ) {
-      const updatedMonths = [...daybook.months];
-      const monthMeta = NEPALI_MONTHS_CONFIG[selectedMonthIdx];
-      const freshMonth = NEPALI_MONTHS_CONFIG.find((m) => m.index === selectedMonthIdx);
-      if (freshMonth) {
-        const fresh = getDefaultDaybookData(currentFiscalYear).months[selectedMonthIdx];
-        updatedMonths[selectedMonthIdx] = fresh;
-        updateDaybook({
-          ...daybook,
-          months: updatedMonths,
-        });
-      }
+      const months = [...daybook.months];
+      months[selectedMonthIdx] = getDefaultDaybookData(currentFiscalYear).months[selectedMonthIdx];
+      updateDaybook({ ...daybook, months });
+      resetForm();
     }
   };
 
-  // Print Daybook
-  const handlePrint = () => {
-    window.print();
-  };
+  const handlePrint = () => window.print();
 
-  const inputClass =
-    fontSize === 'xlarge'
-      ? 'text-sm p-1.5'
-      : fontSize === 'large'
-      ? 'text-xs p-1'
-      : 'text-[11px] p-1';
+  const entryCount = activeProcessedMonth.entries.filter(isDaybookEntryFilled).length;
+  const directionBtn = (d: Direction, label: string, active: string) => (
+    <button
+      type="button"
+      onClick={() => setField('direction', d)}
+      className={`flex-1 px-3 py-2 rounded-lg text-sm font-bold border transition cursor-pointer ${
+        form.direction === d ? active : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+      }`}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <div className="space-y-6">
@@ -512,21 +452,245 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
         </div>
       </div>
 
-      {/* Official Government Daybook Table matching the uploaded image */}
-      <div className="bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden printable-daybook-container">
-        {/* Document Header - Exact styling as screenshot */}
-        <div className="p-6 text-center border-b border-slate-200 bg-white">
-          <div className="flex justify-center mb-3 no-print">
+      {/* Entry form */}
+      <div
+        className={`bg-white rounded-2xl border-2 shadow-2xs p-5 sm:p-6 no-print ${
+          editingId ? 'border-sky-400' : 'border-slate-200'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+            {editingId ? <Save className="w-5 h-5 text-sky-700" /> : <Plus className="w-5 h-5 text-emerald-700" />}
+            {editingId ? 'कारोबार सम्पादन (Edit Transaction)' : 'नयाँ कारोबार थप्नुहोस् (Add Transaction)'}
+          </h3>
+          <span className="text-xs text-slate-500">
+            {activeProcessedMonth.nepaliMonth} ({activeProcessedMonth.monthName}) — {entryCount} कारोबार
+          </span>
+        </div>
+
+        {/* Row 1: date, voucher, receipt/payment, mode */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label className={fieldLabel}>मिति (Date)</label>
+            <NepaliDateInput
+              separator="/"
+              value={form.date}
+              onChange={(v) => setField('date', v)}
+              ariaLabel="कारोबार मिति (Transaction date)"
+              className={fieldInput}
+            />
+          </div>
+          <div>
+            <label className={fieldLabel}>भौचर नं. (Voucher No.)</label>
+            <input
+              type="text"
+              value={form.voucherNo}
+              onChange={(e) => setField('voucherNo', e.target.value)}
+              placeholder="RV-01 / PV-01"
+              className={`${fieldInput} font-mono`}
+            />
+          </div>
+          <div>
+            <label className={fieldLabel}>प्रकार (Type)</label>
+            {isContra ? (
+              <div className="px-3 py-2 rounded-lg bg-slate-100 border border-slate-300 text-sm text-slate-600">
+                Contra — नगद/बैंक बीच सारिएको
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                {directionBtn('receipt', 'आम्दानी (Receipt)', 'bg-emerald-600 text-white border-emerald-700')}
+                {directionBtn('payment', 'खर्च (Payment)', 'bg-rose-600 text-white border-rose-700')}
+              </div>
+            )}
+          </div>
+          <div>
+            <label className={fieldLabel}>खाता (Mode)</label>
+            <select
+              value={form.mode}
+              onChange={(e) => setField('mode', e.target.value as EntryMode)}
+              className={fieldInput}
+            >
+              <option value="bank">बैंक (Bank)</option>
+              <option value="cash">नगद (Cash)</option>
+              <option value="contra_deposit">नगद बैंकमा दाखिला (Cash → Bank)</option>
+              <option value="contra_withdrawal">बैंकबाट नगद झिकिएको (Bank → Cash)</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Row 2: description, amount */}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 mt-4">
+          <div className="lg:col-span-3">
+            <label className={fieldLabel}>विवरण (Particulars)</label>
+            <input
+              type="text"
+              value={form.particulars}
+              onChange={(e) => setField('particulars', e.target.value)}
+              placeholder="उदा: सामान बिक्री (Sales), घरभाडा भुक्तानी (Rent paid)"
+              className={fieldInput}
+            />
+          </div>
+          <div>
+            <label className={fieldLabel}>रकम (Amount, Rs.)</label>
+            <input
+              type="number"
+              value={form.amount}
+              onChange={(e) => setField('amount', e.target.value)}
+              placeholder="0.00"
+              className={`${fieldInput} text-right font-mono font-bold`}
+            />
+          </div>
+        </div>
+
+        {/* Row 3: VAT / TDS (not for contra) */}
+        {!isContra && (
+          <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-end gap-4">
+            <div>
+              <label className={fieldLabel}>कर (VAT / TDS)</label>
+              <div className="flex gap-1">
+                {(['none', 'vat', 'tds'] as VatTdsType[]).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() =>
+                      setForm((f) => ({
+                        ...f,
+                        taxType: t,
+                        taxRate: t === 'vat' ? '13' : t === 'tds' ? '10' : '',
+                        taxAction: t === 'tds' ? 'deduct' : 'add',
+                      }))
+                    }
+                    className={`px-3 py-2 rounded-lg text-sm font-bold border cursor-pointer transition ${
+                      form.taxType === t
+                        ? 'bg-indigo-600 text-white border-indigo-700'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    {t === 'none' ? 'छैन (None)' : t.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {form.taxType !== 'none' && (
+              <>
+                <div className="w-28">
+                  <label className={fieldLabel}>दर (Rate %)</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={form.taxRate}
+                    onChange={(e) => setField('taxRate', e.target.value)}
+                    list={form.taxType === 'vat' ? 'vat-rates' : 'tds-rates'}
+                    className={`${fieldInput} text-right font-mono`}
+                  />
+                  <datalist id="vat-rates">
+                    <option value="13" />
+                  </datalist>
+                  <datalist id="tds-rates">
+                    <option value="1.5" />
+                    <option value="10" />
+                    <option value="15" />
+                    <option value="5" />
+                    <option value="2.5" />
+                    <option value="1" />
+                  </datalist>
+                </div>
+                <div>
+                  <label className={fieldLabel}>थप / कट्टी</label>
+                  <select
+                    value={form.taxAction}
+                    onChange={(e) => setField('taxAction', e.target.value as VatTdsAction)}
+                    className={fieldInput}
+                  >
+                    <option value="add">थप (Add to amount)</option>
+                    <option value="deduct">कट्टी (Deduct from amount)</option>
+                  </select>
+                </div>
+              </>
+            )}
+
+            <div className="ml-auto text-right">
+              <div className="text-xs text-slate-500">
+                {form.taxType !== 'none' && adj.taxAmount > 0
+                  ? `${formatNPR(amountNum)} ${form.taxAction === 'add' ? '+' : '−'} ${formatNPR(adj.taxAmount)} ${form.taxType.toUpperCase()}`
+                  : 'खाता रकम (Amount posted)'}
+              </div>
+              <div
+                className={`text-xl font-black font-mono ${
+                  form.direction === 'payment' ? 'text-rose-800' : 'text-emerald-800'
+                }`}
+              >
+                Rs. {formatNPR(adj.netAmount)}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Row 4: optional fields */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
+          <div>
+            <label className={fieldLabel}>समय (Time) — ऐच्छिक</label>
+            <input
+              type="text"
+              value={form.time}
+              onChange={(e) => setField('time', e.target.value)}
+              placeholder="10:30 AM"
+              className={fieldInput}
+            />
+          </div>
+          <div>
+            <label className={fieldLabel}>L.F. — ऐच्छिक</label>
+            <input
+              type="text"
+              value={form.lf}
+              onChange={(e) => setField('lf', e.target.value)}
+              placeholder="L-12"
+              className={`${fieldInput} font-mono`}
+            />
+          </div>
+          <div>
+            <label className={fieldLabel}>कैफियत (Remarks) — ऐच्छिक</label>
+            <input
+              type="text"
+              value={form.remarks}
+              onChange={(e) => setField('remarks', e.target.value)}
+              className={fieldInput}
+            />
+          </div>
+        </div>
+
+        {formError && (
+          <div className="mt-4 px-3 py-2 rounded-lg bg-rose-50 border border-rose-300 text-rose-800 text-sm font-semibold">
+            {formError}
+          </div>
+        )}
+
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+          {editingId && (
             <button
               type="button"
-              onClick={handlePrint}
-              className="flex items-center gap-2 px-5 py-2 rounded-md bg-[#0e3b60] hover:bg-[#092a47] text-white font-bold text-xs sm:text-sm transition cursor-pointer shadow-xs"
+              onClick={() => resetForm()}
+              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 font-bold text-sm cursor-pointer"
             >
-              <Printer className="w-4 h-4" />
-              <span>Print / Save as PDF</span>
+              <X className="w-4 h-4" />
+              <span>रद्द (Cancel)</span>
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={handleSave}
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm cursor-pointer shadow-sm"
+          >
+            {editingId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+            <span>{editingId ? 'परिवर्तन सेभ गर्नुहोस् (Save Changes)' : 'खातामा थप्नुहोस् (Add to Daybook)'}</span>
+          </button>
+        </div>
+      </div>
 
+      {/* Formatted ledger (read-only; edit through the form above) */}
+      <div className="bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden printable-daybook-container">
+        <div className="p-6 text-center border-b border-slate-200 bg-white">
           <h1 className="text-xl sm:text-2xl font-black text-[#0e3b60] tracking-wider uppercase font-sans">
             {daybook.title || 'DAILY TRANSACTION DAYBOOK'}
           </h1>
@@ -538,501 +702,14 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
           </p>
         </div>
 
-        {/* 10-Column Table with Particulars Sub-Columns */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[1300px] border-t border-slate-300">
-            <thead>
-              {/* Row 1: Group Headers */}
-              <tr className="bg-[#0e3b60] text-white text-xs sm:text-sm font-bold">
-                <th rowSpan={2} className="py-3 px-2 border-r border-[#1a4f7c] text-center w-36">
-                  Date / Time<br />
-                  <span className="text-[11px] font-normal text-slate-200">(मिति र समय)</span>
-                </th>
-                <th rowSpan={2} className="py-3 px-2 border-r border-[#1a4f7c] text-center w-24">
-                  Voucher No.<br />
-                  <span className="text-[11px] font-normal text-slate-200">(भौचर नं.)</span>
-                </th>
-                <th colSpan={3} className="py-2 px-3 border-r border-[#1a4f7c] text-center bg-[#0b3152]">
-                  Particulars (including VAT/TDS details)<br />
-                  <span className="text-[11px] font-normal text-slate-200">
-                    कारोबार विवरण तथा कर समायोजन
-                  </span>
-                </th>
-                <th rowSpan={2} className="py-3 px-1 border-r border-[#1a4f7c] text-center w-14">
-                  L.F.<br />(LF)
-                </th>
-                <th rowSpan={2} className="py-3 px-2 border-r border-[#1a4f7c] text-right w-28">
-                  Receipts<br />
-                  <span className="text-[11px] font-normal text-slate-200">(आम्दानी)</span>
-                </th>
-                <th rowSpan={2} className="py-3 px-2 border-r border-[#1a4f7c] text-right w-28">
-                  Payments<br />
-                  <span className="text-[11px] font-normal text-slate-200">(खर्च)</span>
-                </th>
-                <th rowSpan={2} className="py-3 px-1 border-r border-[#1a4f7c] text-center w-20">
-                  Mode<br />
-                  <span className="text-[11px] font-normal text-slate-200">(खाता)</span>
-                </th>
-                <th rowSpan={2} className="py-3 px-2 border-r border-[#1a4f7c] text-right w-32 bg-[#092a47]">
-                  Bank Balance<br />
-                  <span className="text-[11px] font-normal text-slate-200">(बैंक मौज्दात)</span>
-                </th>
-                <th rowSpan={2} className="py-3 px-2 border-r border-[#1a4f7c] text-right w-32 bg-[#092a47]">
-                  Cash Balance<br />
-                  <span className="text-[11px] font-normal text-slate-200">(नगद मौज्दात)</span>
-                </th>
-                <th rowSpan={2} className="py-3 px-2 border-r border-[#1a4f7c] text-left w-36">
-                  Remarks<br />
-                  <span className="text-[11px] font-normal text-slate-200">(कैफियत)</span>
-                </th>
-                <th rowSpan={2} className="py-3 px-1 text-center w-14 no-print bg-[#08243c]">
-                  Action
-                </th>
-              </tr>
-
-              {/* Row 2: Sub-headers for Particulars */}
-              <tr className="bg-[#124b7a] text-slate-100 text-[11px] font-bold">
-                <th className="py-1.5 px-2 text-left min-w-[190px] border-r border-[#1a4f7c]">
-                  Description (विवरण)
-                </th>
-                <th className="py-1.5 px-2 text-right w-28 border-r border-[#1a4f7c] text-amber-200">
-                  Principal Amount<br />(मूल रकम)
-                </th>
-                <th className="py-1.5 px-2 text-left min-w-[210px] w-64 border-r border-[#1a4f7c] text-emerald-200">
-                  VAT / TDS & % Rate<br />(कर: दर % र थप/कट्टी)
-                </th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-slate-300 text-xs sm:text-sm font-sans">
-              {activeProcessedMonth.entries.map((row, index) => {
-                const isOpening = row.paymentMode === 'opening' || index === 0;
-
-                return (
-                  <tr
-                    key={row.id || index}
-                    className={`align-top ${
-                      isOpening
-                        ? 'bg-amber-50/60 font-bold border-b-2 border-amber-300'
-                        : index % 2 === 0
-                        ? 'bg-white hover:bg-sky-50/40'
-                        : 'bg-slate-50/60 hover:bg-sky-50/40'
-                    }`}
-                  >
-                    {/* Date / Time */}
-                    <td className="py-2 px-2 border-r border-slate-300 text-slate-900 font-mono text-center">
-                      {isOpening ? (
-                        <span className="font-bold text-slate-800">{row.date}</span>
-                      ) : (
-                        <div className="space-y-1">
-                          <NepaliDateInput
-                            compact
-                            separator="/"
-                            value={row.date}
-                            onChange={(v) => updateEntryCell(index, 'date', v)}
-                            ariaLabel={`मिति, पङ्क्ति ${index} (Date, row ${index})`}
-                            className="bg-white border border-slate-200 focus:ring-1 focus:ring-sky-500 rounded p-0.5 text-xs font-semibold"
-                          />
-                          <input
-                            type="text"
-                            value={row.time || ''}
-                            onChange={(e) => updateEntryCell(index, 'time', e.target.value)}
-                            placeholder="10:00 AM"
-                            className="w-full text-center text-[10px] text-slate-500 bg-transparent border-0 focus:bg-white focus:ring-1 focus:ring-sky-500 rounded p-0.5 font-mono"
-                          />
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Voucher No. */}
-                    <td className="py-2 px-2 border-r border-slate-300 text-slate-900 font-mono text-center">
-                      {isOpening ? (
-                        <span className="text-slate-400 font-bold">-</span>
-                      ) : (
-                        <input
-                          type="text"
-                          value={row.voucherNo}
-                          onChange={(e) => updateEntryCell(index, 'voucherNo', e.target.value)}
-                          placeholder="RV-01"
-                          className="w-full text-center bg-transparent border border-slate-200/60 focus:border-sky-500 rounded p-1 text-xs font-mono font-bold"
-                        />
-                      )}
-                    </td>
-
-                    {/* Particulars: Description */}
-                    <td className="py-2 px-2 border-r border-slate-300 text-slate-900">
-                      {isOpening ? (
-                        <div className="py-1">
-                          <div className="text-xs sm:text-sm font-black text-amber-950">
-                            {row.particulars}
-                          </div>
-                          <div className="text-[11px] text-slate-500 font-normal">
-                            {selectedMonthIdx === 0
-                              ? 'Remainder of the previous fiscal year'
-                              : `Remainder of ${NEPALI_MONTHS_CONFIG[selectedMonthIdx - 1]?.nepaliName}'s last day`}
-                          </div>
-                        </div>
-                      ) : (
-                        <div>
-                          <input
-                            type="text"
-                            value={row.particulars}
-                            onChange={(e) => updateEntryCell(index, 'particulars', e.target.value)}
-                            placeholder="उदा: सामान बिक्री (Sales) वा घरभाडा (Rent)"
-                            className="w-full font-bold text-slate-900 bg-white border border-slate-200 rounded p-1 text-xs sm:text-sm focus:ring-1 focus:ring-sky-500"
-                          />
-
-                          {/* Detail bullet lines auto-generated */}
-                          {row.vatTdsDetails && (
-                            <div className="mt-1 text-[11px] text-slate-600 font-mono whitespace-pre-line leading-relaxed pl-1 bg-slate-50 p-1 rounded border border-slate-200">
-                              {row.vatTdsDetails}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Particulars Sub-column 1: Principal Amount (मूल रकम) */}
-                    <td className="py-2 px-2 border-r border-slate-300 text-right">
-                      {isOpening ? (
-                        <span className="text-slate-400">-</span>
-                      ) : (
-                        <input
-                          type="number"
-                          value={row.principalAmount || ''}
-                          onChange={(e) => updateEntryCell(index, 'principalAmount', e.target.value)}
-                          placeholder="0.00"
-                          className="w-full text-right bg-white border border-amber-200/80 rounded font-mono font-bold text-slate-900 p-1 text-xs focus:ring-1 focus:ring-amber-500"
-                        />
-                      )}
-                    </td>
-
-                    {/* Particulars Sub-column 2: VAT / TDS & Typeable % Rate Selection */}
-                    <td className="py-2 px-2 border-r border-slate-300 min-w-[210px]">
-                      {isOpening ? (
-                        <span className="text-slate-400 text-xs">-</span>
-                      ) : (
-                        <div className="space-y-1.5">
-                          {/* Print view only */}
-                          <div className="hidden print:block text-xs font-mono">
-                            {row.vatTdsType === 'none' || !row.vatTdsType
-                              ? '-'
-                              : `${row.vatTdsType.toUpperCase()} ${row.vatTdsRate || 0}% (${
-                                  row.vatTdsAction === 'add' ? '+' : '-'
-                                }Rs. ${formatNPR(row.taxAmount || 0)})`}
-                          </div>
-
-                          {/* Screen interactive form */}
-                          <div className="no-print space-y-1.5">
-                            {/* Row 1: Type Selector + Add/Deduct Toggle Button */}
-                            <div className="flex items-center gap-1">
-                              <select
-                                value={row.vatTdsType || 'none'}
-                                onChange={(e) => {
-                                  const nextType = e.target.value as VatTdsType;
-                                  handleVatTdsConfig(index, {
-                                    type: nextType,
-                                    rate: nextType === 'vat' ? 13 : nextType === 'tds' ? 10 : 0,
-                                    action: nextType === 'tds' ? 'deduct' : 'add',
-                                  });
-                                }}
-                                className="flex-1 bg-white border border-slate-300 rounded px-1.5 py-1 text-[11px] font-bold text-slate-900 shadow-2xs focus:ring-1 focus:ring-indigo-500"
-                              >
-                                <option value="none">कर छैन (None)</option>
-                                <option value="vat">भ्याट (VAT)</option>
-                                <option value="tds">टीडीएस (TDS)</option>
-                              </select>
-
-                              {row.vatTdsType && row.vatTdsType !== 'none' && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const nextAction: VatTdsAction =
-                                      row.vatTdsAction === 'add' ? 'deduct' : 'add';
-                                    handleVatTdsConfig(index, { action: nextAction });
-                                  }}
-                                  className={`px-2 py-1 text-[10px] font-black rounded border cursor-pointer transition shrink-0 ${
-                                    row.vatTdsAction === 'add'
-                                      ? 'bg-emerald-100 text-emerald-950 border-emerald-300 hover:bg-emerald-200'
-                                      : 'bg-rose-100 text-rose-950 border-rose-300 hover:bg-rose-200'
-                                  }`}
-                                  title="क्लिक गरी थप (+) वा कट्टी (-) परिवर्तन गर्नुहोस्"
-                                >
-                                  {row.vatTdsAction === 'add' ? '+ थप (Add)' : '- कट्टी (Deduct)'}
-                                </button>
-                              )}
-                            </div>
-
-                            {/* Row 2: Typeable % Rate input + Quick Clickable Rate Pills */}
-                            {row.vatTdsType && row.vatTdsType !== 'none' && (
-                              <div className="space-y-1 bg-slate-50/90 p-1.5 rounded-lg border border-slate-200">
-                                <div className="flex items-center gap-1.5">
-                                  <label className="text-[10px] font-extrabold text-slate-700 shrink-0">
-                                    दर (%):
-                                  </label>
-                                  <div className="relative flex-1">
-                                    <input
-                                      type="number"
-                                      step="any"
-                                      min="0"
-                                      max="100"
-                                      value={row.vatTdsRate !== undefined ? row.vatTdsRate : ''}
-                                      onChange={(e) => {
-                                        const r = parseFloat(e.target.value);
-                                        handleVatTdsConfig(index, {
-                                          rate: isNaN(r) ? 0 : r,
-                                        });
-                                      }}
-                                      placeholder="उदा: 13, 10, 1.5..."
-                                      className="w-full bg-white border border-slate-300 rounded px-2 py-0.5 text-xs font-mono font-black text-slate-900 pr-5 focus:ring-1 focus:ring-indigo-500"
-                                    />
-                                    <span className="absolute right-1.5 top-0.5 text-xs font-bold text-slate-400">
-                                      %
-                                    </span>
-                                  </div>
-                                </div>
-
-                                {/* Quick Rate Pill Buttons for Instant 1-Click Set */}
-                                <div className="flex items-center gap-1 flex-wrap pt-0.5">
-                                  <span className="text-[9px] text-slate-400 font-bold">द्रुत:</span>
-                                  {(row.vatTdsType === 'vat'
-                                    ? [13, 0]
-                                    : [10, 1.5, 5, 2.5, 1]
-                                  ).map((rateChoice) => (
-                                    <button
-                                      key={rateChoice}
-                                      type="button"
-                                      onClick={() => handleVatTdsConfig(index, { rate: rateChoice })}
-                                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold cursor-pointer transition border ${
-                                        row.vatTdsRate === rateChoice
-                                          ? 'bg-indigo-600 text-white border-indigo-700'
-                                          : 'bg-white text-slate-700 hover:bg-slate-200 border-slate-300'
-                                      }`}
-                                    >
-                                      {rateChoice}%
-                                    </button>
-                                  ))}
-                                </div>
-
-                                {/* Live Computed Tax Display */}
-                                {row.taxAmount !== undefined && row.taxAmount > 0 ? (
-                                  <div className="pt-0.5 flex items-center justify-between text-[10px] font-mono font-bold text-slate-700 border-t border-slate-200">
-                                    <span>
-                                      {row.vatTdsAction === 'add' ? '+ कर:' : '- कट्टी कर:'}
-                                    </span>
-                                    <span
-                                      className={
-                                        row.vatTdsAction === 'add'
-                                          ? 'text-emerald-700'
-                                          : 'text-rose-700'
-                                      }
-                                    >
-                                      Rs. {formatNPR(row.taxAmount)}
-                                    </span>
-                                  </div>
-                                ) : null}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </td>
-
-                    {/* L.F. (LF) */}
-                    <td className="py-2 px-1 border-r border-slate-300 text-center font-mono text-xs">
-                      {isOpening ? (
-                        <span className="text-slate-400">-</span>
-                      ) : (
-                        <input
-                          type="text"
-                          value={row.lf}
-                          onChange={(e) => updateEntryCell(index, 'lf', e.target.value)}
-                          placeholder="L-12"
-                          className="w-full text-center bg-transparent border-0 focus:bg-white focus:ring-1 focus:ring-sky-500 rounded p-0.5 text-xs font-mono"
-                        />
-                      )}
-                    </td>
-
-                    {/* Receipts */}
-                    <td className="py-2 px-2 border-r border-slate-300 text-right font-mono font-bold text-emerald-950">
-                      {isOpening ? (
-                        <span className="text-slate-400">-</span>
-                      ) : (
-                        <input
-                          type="number"
-                          value={row.receipts || ''}
-                          onChange={(e) => updateEntryCell(index, 'receipts', e.target.value)}
-                          placeholder="0.00"
-                          className="w-full text-right bg-white border border-emerald-200/80 rounded p-1 text-xs font-mono font-bold text-emerald-900 focus:ring-1 focus:ring-emerald-500"
-                        />
-                      )}
-                    </td>
-
-                    {/* Payments */}
-                    <td className="py-2 px-2 border-r border-slate-300 text-right font-mono font-bold text-rose-950">
-                      {isOpening ? (
-                        <span className="text-slate-400">-</span>
-                      ) : (
-                        <input
-                          type="number"
-                          value={row.payments || ''}
-                          onChange={(e) => updateEntryCell(index, 'payments', e.target.value)}
-                          placeholder="0.00"
-                          className="w-full text-right bg-white border border-rose-200/80 rounded p-1 text-xs font-mono font-bold text-rose-900 focus:ring-1 focus:ring-rose-500"
-                        />
-                      )}
-                    </td>
-
-                    {/* Mode (Bank vs Cash) */}
-                    <td className="py-2 px-1 border-r border-slate-300 text-center text-xs">
-                      {isOpening ? (
-                        <span className="text-[10px] text-amber-800 font-bold bg-amber-100 px-1 py-0.5 rounded">
-                          Opening
-                        </span>
-                      ) : (
-                        <select
-                          value={row.paymentMode}
-                          onChange={(e) => updateEntryCell(index, 'paymentMode', e.target.value)}
-                          className={`w-full text-[11px] font-bold rounded p-1 border ${
-                            row.paymentMode === 'bank'
-                              ? 'bg-sky-50 text-sky-900 border-sky-300'
-                              : row.paymentMode === 'cash'
-                              ? 'bg-amber-50 text-amber-900 border-amber-300'
-                              : 'bg-slate-50 text-slate-800 border-slate-300'
-                          }`}
-                        >
-                          <option value="bank">बैंक (Bank)</option>
-                          <option value="cash">नगद (Cash)</option>
-                          <option value="contra_deposit">नगद दाखिला</option>
-                          <option value="contra_withdrawal">बैंक झिकिएको</option>
-                        </select>
-                      )}
-                    </td>
-
-                    {/* Bank Balance (Running) */}
-                    <td className="py-2 px-2 border-r border-slate-300 text-right font-mono font-black text-slate-900 bg-sky-50/20">
-                      <div className="flex items-center justify-end gap-1">
-                        <span className="text-[10px] text-slate-400">Rs.</span>
-                        <span>{formatNPR(row.bankBalance || 0)}</span>
-                      </div>
-                    </td>
-
-                    {/* Cash Balance (Running) */}
-                    <td className="py-2 px-2 border-r border-slate-300 text-right font-mono font-black text-slate-900 bg-amber-50/20">
-                      <div className="flex items-center justify-end gap-1">
-                        <span className="text-[10px] text-slate-400">Rs.</span>
-                        <span>{formatNPR(row.cashBalance || 0)}</span>
-                      </div>
-                    </td>
-
-                    {/* Remarks */}
-                    <td className="py-2 px-2 border-r border-slate-300 text-slate-700 text-xs">
-                      <input
-                        type="text"
-                        value={row.remarks}
-                        onChange={(e) => updateEntryCell(index, 'remarks', e.target.value)}
-                        placeholder="कैफियत"
-                        className="w-full text-slate-700 bg-transparent border-0 focus:bg-white focus:ring-1 focus:ring-sky-500 rounded p-0.5 text-xs"
-                      />
-                    </td>
-
-                    {/* Actions (Add extra transaction on same day or clear) */}
-                    <td className="py-2 px-1 text-center no-print">
-                      {!isOpening && (
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => addExtraEntryForDay(index, row.day, row.date)}
-                            className="p-1 rounded text-sky-600 hover:bg-sky-100 transition cursor-pointer"
-                            title="यो दिन अर्को कारोवार थप्नुहोस् (Add extra entry on this day)"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteEntry(index)}
-                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                            title="खाली गर्नुहोस् / मेटाउनुहोस्"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-
-            {/* Total Row matching official format */}
-            <tfoot>
-              <tr className="bg-white text-slate-950 font-bold border-t-2 border-slate-500 text-xs sm:text-sm font-sans">
-                {/* Date */}
-                <td className="py-3 px-2 border-r border-slate-300 text-center font-mono font-bold">
-                  {activeProcessedMonth.nepaliMonth} End
-                </td>
-
-                {/* Voucher No */}
-                <td className="py-3 px-2 border-r border-slate-300 text-center font-mono">
-                  -
-                </td>
-
-                {/* Particulars: Total (TOTAL) */}
-                <td colSpan={3} className="py-3 px-4 border-r border-slate-300 font-black tracking-wide text-center uppercase bg-slate-50">
-                  Total (कुल महिनाको जोड)
-                </td>
-
-                {/* L.F. */}
-                <td className="py-3 px-1 border-r border-slate-300 text-center">
-                  -
-                </td>
-
-                {/* Total Receipts */}
-                <td className="py-3 px-2 border-r border-slate-300 text-right font-mono font-black text-emerald-800">
-                  <div className="flex items-center justify-end gap-1">
-                    <span className="text-[11px] text-slate-500">Rs.</span>
-                    <span>{formatNPR(activeMonthSummary.totalReceipts)}</span>
-                  </div>
-                </td>
-
-                {/* Total Payments */}
-                <td className="py-3 px-2 border-r border-slate-300 text-right font-mono font-black text-rose-800">
-                  <div className="flex items-center justify-end gap-1">
-                    <span className="text-[11px] text-slate-500">Rs.</span>
-                    <span>{formatNPR(activeMonthSummary.totalPayments)}</span>
-                  </div>
-                </td>
-
-                {/* Mode */}
-                <td className="py-3 px-1 border-r border-slate-300 text-center">
-                  -
-                </td>
-
-                {/* Closing Bank Balance */}
-                <td className="py-3 px-2 border-r border-slate-300 text-right font-mono font-black text-sky-950 bg-sky-100/60">
-                  <div className="flex items-center justify-end gap-1">
-                    <span className="text-[11px] text-slate-500">Rs.</span>
-                    <span>{formatNPR(activeMonthSummary.closingBank)}</span>
-                  </div>
-                </td>
-
-                {/* Closing Cash Balance */}
-                <td className="py-3 px-2 border-r border-slate-300 text-right font-mono font-black text-amber-950 bg-amber-100/60">
-                  <div className="flex items-center justify-end gap-1">
-                    <span className="text-[11px] text-slate-500">Rs.</span>
-                    <span>{formatNPR(activeMonthSummary.closingCash)}</span>
-                  </div>
-                </td>
-
-                {/* Remarks: End of day balance */}
-                <td className="py-3 px-2 text-slate-800 font-semibold text-xs border-r border-slate-300">
-                  End of month balance
-                </td>
-
-                <td className="py-3 px-1 no-print bg-slate-50"></td>
-              </tr>
-            </tfoot>
-          </table>
+          <DaybookLedgerTable
+            month={activeProcessedMonth}
+            summary={activeMonthSummary}
+            editingId={editingId}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
         </div>
 
         {/* Verification & Signatures Footer */}
@@ -1047,10 +724,6 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
                 </span>
               </div>
             </div>
-
-            <span className="text-xs font-bold text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full border border-emerald-300">
-              ✓ हिसाब मिलेको छ (Daybook Balanced)
-            </span>
           </div>
 
           {/* Printable Signature Lines */}

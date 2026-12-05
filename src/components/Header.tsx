@@ -22,7 +22,6 @@ interface HeaderProps {
   report: CalculatedReport;
   fontSize: 'normal' | 'large' | 'xlarge';
   setFontSize: (size: 'normal' | 'large' | 'xlarge') => void;
-  onTemplateTypeChange: (type: 'D2' | 'D3') => void;
   onExportExcel: () => void;
   onPrintPreview: () => void;
   activeTab: AuditTab;
@@ -38,7 +37,6 @@ export const Header: React.FC<HeaderProps> = ({
   report,
   fontSize,
   setFontSize,
-  onTemplateTypeChange,
   onExportExcel,
   onPrintPreview,
   activeTab,
@@ -161,34 +159,6 @@ export const Header: React.FC<HeaderProps> = ({
             <span className={`font-bold font-mono text-sm sm:text-base md:text-lg ${report.netProfitAfterTaxCurrent >= 0 ? 'text-emerald-300' : 'text-rose-400'}`}>
               रु. {formatNPR(report.netProfitAfterTaxCurrent)}
             </span>
-          </div>
-          <div className="hidden sm:inline text-slate-600">|</div>
-          <div className="flex items-center gap-2">
-            <span className="text-slate-300 font-medium">ढाँचा:</span>
-            <div className="inline-flex rounded-md bg-slate-800 p-0.5 border border-slate-700">
-              <button
-                type="button"
-                onClick={() => onTemplateTypeChange('D2')}
-                className={`px-3 py-1 text-xs sm:text-sm rounded font-bold transition cursor-pointer ${
-                  currentFormat === 'D2'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                D2
-              </button>
-              <button
-                type="button"
-                onClick={() => onTemplateTypeChange('D3')}
-                className={`px-3 py-1 text-xs sm:text-sm rounded font-bold transition cursor-pointer ${
-                  currentFormat === 'D3'
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                D3
-              </button>
-            </div>
           </div>
         </div>
 

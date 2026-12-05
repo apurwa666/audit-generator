@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { NepalAddressSelector } from './NepalAddressSelector';
 import { NepaliDateInput } from './NepaliDateInput';
+import { PanInput } from './PanInput';
 import { FiscalYearInput, fiscalYearFromStart, fiscalYearStart } from './FiscalYearInput';
 
 export const COMPANY_TYPE_OPTIONS = [
@@ -405,12 +406,11 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
               <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
                 लेखापरीक्षकको स्थायी लेखा नम्बर (Auditor PAN No.)
               </label>
-              <input
-                type="text"
+              <PanInput
                 value={auditor.panNo}
-                onChange={(e) => updateAuditor('panNo', e.target.value)}
+                onChange={(v) => updateAuditor('panNo', v)}
                 placeholder="९ अंकको प्यान नं. (9-Digit PAN)"
-                className={`w-full bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono focus:bg-white focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
+                className={`bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono focus:bg-white focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
               />
             </div>
 
@@ -599,12 +599,11 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
             <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
               स्थायी लेखा नम्बर / भ्याट नं. (Entity PAN / VAT No.) *
             </label>
-            <input
-              type="text"
+            <PanInput
               value={client.panNo}
-              onChange={(e) => updateClient('panNo', e.target.value)}
+              onChange={(v) => updateClient('panNo', v)}
               placeholder="९ अंकको प्यान / भ्याट नं. (9-Digit PAN / VAT)"
-              className={`w-full bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500 shadow-2xs ${inputSize}`}
+              className={`bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500 shadow-2xs ${inputSize}`}
             />
           </div>
 

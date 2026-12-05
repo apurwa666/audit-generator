@@ -1,12 +1,13 @@
 import React from 'react';
 import { AuditData, CalculatedReport, VatMonthRecord } from '../types/audit';
-import { calculateVatRunningPayable, formatNPR } from '../utils/auditCalculations';
-import { FileSpreadsheet, Sparkles, CheckCircle2, Calculator, ShoppingBag, ShoppingCart } from 'lucide-react';
+import { calculateVatRunningPayable, formatNPR, getConfirmedVatOpening, getSuggestedVatOpening } from '../utils/auditCalculations';
+import { FileSpreadsheet, Sparkles, CheckCircle2, XCircle, ShoppingBag, ShoppingCart } from 'lucide-react';
 
 interface VatReconciliationSectionProps {
   data: AuditData;
   report: CalculatedReport;
   onChange: (records: VatMonthRecord[]) => void;
+  onOpeningChange: (opening: AuditData['vatOpeningBalance']) => void;
   fontSize: 'normal' | 'large' | 'xlarge';
 }
 
@@ -14,9 +15,17 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
   data,
   report,
   onChange,
+  onOpeningChange,
   fontSize,
 }) => {
   const records = data.vatReconciliation;
+
+  // Previous fiscal year's Ashadh closing balance: shown for the user to confirm or deny.
+  // Only a confirmed figure is carried into Shrawan.
+  const openingAmount = getSuggestedVatOpening(data);
+  const openingStatus = data.vatOpeningBalance?.status ?? 'pending';
+  const confirmedOpening = getConfirmedVatOpening(data);
+  const previousFY = data.client.previousFiscalYear || 'अघिल्लो वर्ष';
 
   const updateRecord = (index: number, field: keyof VatMonthRecord, value: any) => {
     const updated = [...records];
@@ -98,8 +107,8 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
     report.totalThapGhatPurchaseVatRec ?? records.reduce((s, m) => s + (m.thapGhatPurchaseVat || 0), 0);
 
   // Running balance: previous month's payable + (purchase VAT − sales VAT).
-  const runningPayable = calculateVatRunningPayable(records);
-  const closingPayable = runningPayable.length ? runningPayable[runningPayable.length - 1] : 0;
+  const runningPayable = calculateVatRunningPayable(records, confirmedOpening);
+  const closingPayable = runningPayable.length ? runningPayable[runningPayable.length - 1] : confirmedOpening;
   const totalPaid = records.reduce((s, m) => s + (m.vatPaidToBank || 0), 0);
 
   return (
@@ -187,9 +196,70 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
             </thead>
 
             <tbody className="divide-y divide-slate-200 text-xs sm:text-sm font-mono">
+              {/* Opening balance: Ashadh closing of the previous fiscal year (confirm or deny) */}
+              <tr
+                className={
+                  openingStatus === 'confirmed'
+                    ? 'bg-emerald-50/70'
+                    : openingStatus === 'denied'
+                    ? 'bg-slate-100'
+                    : 'bg-amber-50'
+                }
+              >
+                <td className="py-2 px-3 font-sans font-bold text-slate-900 border-r border-slate-200">
+                  <div>Ashadh (असार)</div>
+                  <div className="text-[11px] text-slate-500 font-normal">FY {previousFY} closing</div>
+                </td>
+                <td colSpan={8} className="py-2 px-3 font-sans border-r border-slate-200">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-slate-700 text-xs sm:text-sm">
+                      {openingStatus === 'confirmed'
+                        ? 'अघिल्लो वर्षको असार मसान्तको बाँकी साउनमा सारिएको छ (Carried into Shrawan).'
+                        : openingStatus === 'denied'
+                        ? 'अस्वीकार गरियो — साउन शून्यबाट सुरु हुन्छ। रकम सच्याएर फेरि पुष्टि गर्न सक्नुहुन्छ (Not carried forward).'
+                        : 'अघिल्लो आर्थिक वर्षको असार मसान्तको बाँकी सही हो? पुष्टि गरेपछि मात्र साउनमा सारिन्छ (Confirm to carry into Shrawan).'}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpeningChange({ amount: openingAmount, status: 'confirmed' })}
+                        disabled={openingStatus === 'confirmed'}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-200 disabled:text-emerald-800 disabled:cursor-default text-white text-xs font-bold cursor-pointer transition"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>{openingStatus === 'confirmed' ? 'पुष्टि भयो (Confirmed)' : 'सही छ (Confirm)'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpeningChange({ amount: openingAmount, status: 'denied' })}
+                        disabled={openingStatus === 'denied'}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-800 disabled:bg-slate-200 disabled:cursor-default text-slate-700 text-xs font-bold cursor-pointer transition"
+                      >
+                        <XCircle className="w-4 h-4" />
+                        <span>{openingStatus === 'denied' ? 'अस्वीकृत (Denied)' : 'मिलेन (Deny)'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </td>
+                <td className="py-1 px-1.5 text-right border-r border-slate-200 bg-amber-50/40">
+                  <input
+                    type="number"
+                    value={openingAmount || ''}
+                    onChange={(e) =>
+                      // Changing the figure needs a fresh confirmation.
+                      onOpeningChange({ amount: parseFloat(e.target.value) || 0, status: 'pending' })
+                    }
+                    placeholder="0.00"
+                    title="धनात्मक = क्रेडिट (credit carried forward), ऋणात्मक = तिर्नुपर्ने (payable)"
+                    className={`w-full text-right bg-white border border-slate-200 rounded focus:border-amber-500 text-slate-900 font-bold ${inputSize}`}
+                  />
+                </td>
+                <td className="py-1 px-1.5 text-right text-slate-400">-</td>
+              </tr>
+
               {records.map((m, index) => {
                 const payable = runningPayable[index];
-                const previousPayable = index > 0 ? runningPayable[index - 1] : 0;
+                const previousPayable = index > 0 ? runningPayable[index - 1] : confirmedOpening;
 
                 return (
                   <tr

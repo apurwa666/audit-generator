@@ -175,6 +175,13 @@ export interface AuditData {
   // VAT Monthly Reconciliation (12 Months)
   vatReconciliation: VatMonthRecord[];
 
+  // Previous fiscal year's Ashadh closing VAT balance, carried into Shrawan once confirmed.
+  // Positive = credit carried forward, negative = payable (same sign as the Payable column).
+  vatOpeningBalance?: {
+    amount: number;
+    status: 'pending' | 'confirmed' | 'denied';
+  };
+
   // Daily Transaction Daybook (Aligned with Nepal Government Framework)
   daybook?: DaybookData;
 

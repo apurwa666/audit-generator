@@ -183,6 +183,10 @@ useEffect(() => {
     setData((prev) => ({ ...prev, vatReconciliation }));
   };
 
+  const handleVatOpeningChange = (vatOpeningBalance: AuditData['vatOpeningBalance']) => {
+    setData((prev) => ({ ...prev, vatOpeningBalance }));
+  };
+
   const handleDaybookChange = (daybook: AuditData['daybook']) => {
     setData((prev) => ({ ...prev, daybook }));
   };
@@ -302,7 +306,6 @@ if (showDashboard) {
         report={report}
         fontSize={fontSize}
         setFontSize={setFontSize}
-        onTemplateTypeChange={handleTemplateTypeChange}
         onExportExcel={handleExportExcel}
         onPrintPreview={() => setActiveTab('report')}
         activeTab={activeTab}
@@ -445,6 +448,7 @@ if (showDashboard) {
             data={data}
             report={report}
             onChange={handleVatChange}
+            onOpeningChange={handleVatOpeningChange}
             fontSize={fontSize}
           />
         )}
@@ -465,7 +469,6 @@ if (showDashboard) {
             report={report}
             onBackToEdit={() => setActiveTab('profile')}
             onExportExcel={handleExportExcel}
-            onTemplateTypeChange={handleTemplateTypeChange}
           />
         )}
 

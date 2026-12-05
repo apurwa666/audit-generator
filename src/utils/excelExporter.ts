@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import { AuditData, CalculatedReport, DaybookEntry, DaybookMonthData } from '../types/audit';
-import { calculateAllDaybookMonths, calculateDaybook, getDefaultDaybookData } from './daybookCalculations';
-import { calculateFixedAssetAmounts, calculateVatRunningPayable, getFixedAssetAdditions } from './auditCalculations';
+import { calculateAllDaybookMonths, calculateDaybook, getDefaultDaybookData, isDaybookEntryFilled } from './daybookCalculations';
+import { calculateFixedAssetAmounts, calculateVatRunningPayable, getConfirmedVatOpening, getFixedAssetAdditions } from './auditCalculations';
 import { formatBsDateLong } from './nepaliDate';
 
 export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
@@ -330,7 +330,16 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
       'Paid'
     ]
   ];
-  const vatRunningPayable = calculateVatRunningPayable(data.vatReconciliation);
+  const vatOpening = getConfirmedVatOpening(data);
+  const vatRunningPayable = calculateVatRunningPayable(data.vatReconciliation, vatOpening);
+  if (vatOpening) {
+    vatRows.push([
+      `Opening: Ashadh closing of FY ${data.client.previousFiscalYear || 'previous year'} (असार मसान्त)`,
+      '', '', '', '', '', '', '', '',
+      vatOpening as any,
+      ''
+    ]);
+  }
   data.vatReconciliation.forEach((m, vatIndex) => {
     const discSales = m.discountedSales !== undefined ? m.discountedSales : (m.vatFreeSales || 0);
     const discPur = m.discountedPurchase !== undefined ? m.discountedPurchase : (m.vatFreePurchase || 0);
@@ -360,7 +369,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     report.totalPurchaseVatRec as any,
     totalDiscPur as any,
     (report.totalThapGhatPurchaseVatRec ?? data.vatReconciliation.reduce((s, m) => s + (m.thapGhatPurchaseVat || 0), 0)) as any,
-    (vatRunningPayable.length ? vatRunningPayable[vatRunningPayable.length - 1] : 0) as any, // closing balance
+    (vatRunningPayable.length ? vatRunningPayable[vatRunningPayable.length - 1] : vatOpening) as any, // closing balance
     data.vatReconciliation.reduce((s, m) => s + (m.vatPaidToBank || 0), 0) as any
   ]);
 
@@ -403,7 +412,8 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
       'Remarks'
     ]);
 
-    month.entries.forEach((row: DaybookEntry) => {
+    // Opening row plus real transactions only; blank day rows are left out.
+    month.entries.filter((row, i) => i === 0 || isDaybookEntryFilled(row)).forEach((row: DaybookEntry) => {
       daybookRows.push([
         row.dateTime || row.date,
         row.voucherNo,

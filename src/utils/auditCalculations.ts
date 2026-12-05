@@ -38,16 +38,32 @@ export function calculateFixedAssetAmounts(
  * Payable column of the VAT reconciliation, month by month:
  *   payable = previous month's payable (with its sign) + (purchase VAT − sales VAT)
  * Purchase VAT includes Thap Ghat purchase VAT; sales VAT includes Thap Ghat sales VAT.
- * The first month (Shrawan) starts from 0.
+ * The first month (Shrawan) starts from the previous fiscal year's Ashadh closing balance
+ * (`opening`), which only counts once the user has confirmed it — see getConfirmedVatOpening.
  */
-export function calculateVatRunningPayable(records: VatMonthRecord[]): number[] {
-  let running = 0;
+export function calculateVatRunningPayable(records: VatMonthRecord[], opening = 0): number[] {
+  let running = Math.round((opening || 0) * 100) / 100;
   return records.map((m) => {
     const purchaseVat = (m.purchaseVat || 0) + (m.thapGhatPurchaseVat || 0);
     const salesVat = (m.salesVat || 0) + (m.thapGhatSalesVat || 0);
     running = Math.round((running + purchaseVat - salesVat) * 100) / 100;
     return running;
   });
+}
+
+/**
+ * Suggested previous-year Ashadh closing balance: the saved value if the user has touched it,
+ * otherwise last year's VAT receivable from the balance sheet (same sign convention:
+ * positive = credit carried forward, negative = payable).
+ */
+export function getSuggestedVatOpening(data: AuditData): number {
+  if (data.vatOpeningBalance) return data.vatOpeningBalance.amount || 0;
+  return data.currentAssets.previousYearVatReceivable || 0;
+}
+
+/** Opening balance that actually feeds Shrawan: only a confirmed figure is carried forward. */
+export function getConfirmedVatOpening(data: AuditData): number {
+  return data.vatOpeningBalance?.status === 'confirmed' ? data.vatOpeningBalance.amount || 0 : 0;
 }
 
 export function calculateAuditReport(data: AuditData): CalculatedReport {
@@ -71,13 +87,15 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const totalThapGhatPurchaseVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.thapGhatPurchaseVat || 0), 0);
   const totalVatPaidVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.vatPaidToBank || 0), 0);
   // Closing balance of the running Payable column (Ashadh), not a sum of the running balances.
-  const vatRunningPayable = calculateVatRunningPayable(data.vatReconciliation);
-  const totalPayableVatRec = vatRunningPayable.length ? vatRunningPayable[vatRunningPayable.length - 1] : 0;
+  const vatOpening = getConfirmedVatOpening(data);
+  const vatRunningPayable = calculateVatRunningPayable(data.vatReconciliation, vatOpening);
+  const totalPayableVatRec = vatRunningPayable.length ? vatRunningPayable[vatRunningPayable.length - 1] : vatOpening;
   const totalThapGhatVat = data.vatReconciliation.reduce((sum, m) => sum + (m.thapGhatVat || 0), 0);
 
   const netVatPayableOrReceivableVatRec =
     (totalSalesVatRec + totalThapGhatSalesVatRec) -
     (totalPurchaseVatRec + totalThapGhatPurchaseVatRec) -
+    vatOpening -
     totalVatPaidVatRec +
     totalThapGhatVat;
 

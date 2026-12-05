@@ -1,7 +1,9 @@
 import { formatBsDateLong } from '../utils/nepaliDate';
 import React from 'react';
 import { AuditData, CalculatedReport } from '../types/audit';
-import { calculateFixedAssetAmounts, calculateVatRunningPayable, formatNPR, checkAuditDataCompleteness, getFixedAssetAdditions } from '../utils/auditCalculations';
+import { calculateFixedAssetAmounts, calculateVatRunningPayable, getConfirmedVatOpening, formatNPR, checkAuditDataCompleteness, getFixedAssetAdditions } from '../utils/auditCalculations';
+import { DaybookLedgerTable } from './DaybookLedgerTable';
+import { calculateAllDaybookMonths, isDaybookEntryFilled } from '../utils/daybookCalculations';
 import { Printer, Download, ArrowLeft, CheckCircle2, FileText, Stamp, AlertTriangle, Lock } from 'lucide-react';
 
 interface AuditReportPreviewProps {
@@ -9,7 +11,6 @@ interface AuditReportPreviewProps {
   report: CalculatedReport;
   onBackToEdit: () => void;
   onExportExcel: () => void;
-  onTemplateTypeChange?: (type: 'D2' | 'D3') => void;
 }
 
 export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
@@ -17,7 +18,6 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
   report,
   onBackToEdit,
   onExportExcel,
-  onTemplateTypeChange,
 }) => {
   const completeness = checkAuditDataCompleteness(data);
   const isDataComplete = completeness.isComplete;
@@ -33,7 +33,15 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
   const currentFormat = data.auditTemplateType || 'D2';
   const currentFY = data.client.currentFiscalYear;
   const prevFY = data.client.previousFiscalYear;
-  const vatRunningPayable = calculateVatRunningPayable(data.vatReconciliation);
+  const vatOpening = getConfirmedVatOpening(data);
+  const vatRunningPayable = calculateVatRunningPayable(data.vatReconciliation, vatOpening);
+  // Daybook annex: only months that have at least one transaction.
+  const daybookCalc = data.daybook?.months?.length === 12 ? calculateAllDaybookMonths(data.daybook) : null;
+  const daybookMonthsWithEntries = daybookCalc
+    ? daybookCalc.processedMonths
+        .map((m, i) => ({ month: m, summary: daybookCalc.monthSummaries[i] }))
+        .filter(({ month }) => month.entries.some(isDaybookEntryFilled))
+    : [];
   const asAtDate = formatBsDateLong(data.client.reportingPeriodEnd, { withAd: true });
 
   return (
@@ -101,36 +109,8 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
           </div>
         </div>
 
-        {/* Template Switcher & Actions */}
+        {/* Actions */}
         <div className="flex items-center flex-wrap gap-3">
-          {onTemplateTypeChange && (
-            <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-lg border border-slate-700 text-xs">
-              <span className="text-slate-400 px-1 text-[11px]">ढाँचा:</span>
-              <button
-                type="button"
-                onClick={() => onTemplateTypeChange('D2')}
-                className={`px-3 py-1 rounded font-bold transition cursor-pointer ${
-                  currentFormat === 'D2'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                D2
-              </button>
-              <button
-                type="button"
-                onClick={() => onTemplateTypeChange('D3')}
-                className={`px-3 py-1 rounded font-bold transition cursor-pointer ${
-                  currentFormat === 'D3'
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                D3
-              </button>
-            </div>
-          )}
-
           {isDataComplete ? (
             <>
               <button
@@ -2061,6 +2041,17 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-300 font-mono text-[8.5px]">
+                  {vatOpening !== 0 && (
+                    <tr className="bg-slate-50 italic">
+                      <td colSpan={9} className="py-1 px-1 border-r border-slate-800 font-sans">
+                        Opening balance — Ashadh closing of FY {prevFY || 'previous year'} (असार मसान्त)
+                      </td>
+                      <td className="py-1 px-1 text-right border-r border-slate-800 font-semibold">
+                        {vatOpening < 0 ? `(${formatNPR(Math.abs(vatOpening))})` : formatNPR(vatOpening)}
+                      </td>
+                      <td className="py-1 px-1 text-right">-</td>
+                    </tr>
+                  )}
                   {data.vatReconciliation.map((m, vatIndex) => {
                     const discountSales = m.discountedSales !== undefined ? m.discountedSales : (m.vatFreeSales || 0);
                     const discountPur = m.discountedPurchase !== undefined ? m.discountedPurchase : (m.vatFreePurchase || 0);
@@ -2112,7 +2103,7 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
                     </td>
                     <td className="py-1.5 px-1 text-right border-r border-slate-800 font-bold">
                       {(() => {
-                        const totPay = vatRunningPayable.length ? vatRunningPayable[vatRunningPayable.length - 1] : 0;
+                        const totPay = vatRunningPayable.length ? vatRunningPayable[vatRunningPayable.length - 1] : vatOpening;
                         return totPay < 0 ? `(${formatNPR(Math.abs(totPay))})` : (totPay > 0 ? formatNPR(totPay) : '-');
                       })()}
                     </td>
@@ -2201,6 +2192,35 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
             </div>
           </div>
         </section>
+
+        {/* ================= ANNEX: DAILY TRANSACTION DAYBOOK ================= */}
+        {daybookMonthsWithEntries.length > 0 && (
+          <>
+            <div className="page-break" />
+            <section className="mb-12 border-b border-dashed border-slate-300 pb-12 print:border-0 print:mb-0 print:pb-0">
+              <div className="text-center mb-6">
+                <h2 className="text-xl font-bold font-sans uppercase tracking-tight text-slate-950">
+                  {data.client.entityName}
+                </h2>
+                <p className="text-sm font-sans text-slate-700">{data.client.address}</p>
+                <h3 className="text-base font-bold font-sans underline underline-offset-4 mt-2 uppercase">
+                  Daily Transaction Daybook (दैनिक कारोबार खाता)
+                </h3>
+                <p className="text-xs font-sans text-slate-600 mt-0.5">FY {currentFY}</p>
+              </div>
+              <div className="space-y-6">
+                {daybookMonthsWithEntries.map(({ month, summary }) => (
+                  <div key={month.monthIndex} className="break-inside-avoid-page">
+                    <div className="text-[10px] font-bold font-sans uppercase mb-1">
+                      {month.nepaliMonth} ({month.monthName})
+                    </div>
+                    <DaybookLedgerTable month={month} summary={summary} variant="print" />
+                  </div>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
 
       </div>
     </div>
