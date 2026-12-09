@@ -1,0 +1,39 @@
+import {
+  BookOpen,
+  Building,
+  Calculator,
+  FileCheck,
+  FileSpreadsheet,
+  History,
+  Layers,
+  LucideIcon,
+  Receipt,
+  Scale,
+  ShoppingCart,
+} from 'lucide-react';
+import { AuditTab } from '../../types/audit';
+
+export interface AuditStep {
+  id: AuditTab;
+  english: string;
+  nepali: string;
+  icon: LucideIcon;
+}
+
+/** The workspace steps, in the order the Previous / Next buttons follow. */
+export const AUDIT_STEPS: AuditStep[] = [
+  { id: 'profile', english: 'Firm & Client', nepali: 'फर्म र ग्राहक', icon: Building },
+  { id: 'trading', english: 'Trading & COGS', nepali: 'खरिद-बिक्री मौज्दात', icon: ShoppingCart },
+  { id: 'daybook', english: 'Daily Daybook', nepali: 'दैनिक कारोबार खाता', icon: BookOpen },
+  { id: 'expenses', english: 'P&L Expenses', nepali: 'प्रशासनिक खर्च', icon: Receipt },
+  { id: 'fixedAssets', english: 'Fixed Assets', nepali: 'स्थिर सम्पत्ति ह्रास', icon: Layers },
+  { id: 'balanceSheet', english: 'Balance Sheet', nepali: 'वासलात तथा पूँजी', icon: Scale },
+  { id: 'previousYear', english: 'Previous Year', nepali: 'अघिल्लो वर्षका रकम', icon: History },
+  { id: 'vat', english: 'VAT Rec', nepali: '१२ महिनाको भ्याट', icon: FileSpreadsheet },
+  { id: 'tax', english: 'Tax Calc', nepali: 'आयकर हिसाब', icon: Calculator },
+  { id: 'report', english: 'Final Report', nepali: 'अन्तिम अडिट प्रतिवेदन', icon: FileCheck },
+];
+
+export const AUDIT_TAB_ORDER: AuditTab[] = AUDIT_STEPS.map((s) => s.id);
+
+export const stepFor = (tab: AuditTab) => AUDIT_STEPS.find((s) => s.id === tab) ?? AUDIT_STEPS[0];

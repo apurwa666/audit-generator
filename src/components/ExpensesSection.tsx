@@ -2,6 +2,8 @@ import React from 'react';
 import { AuditData, CalculatedReport, AdminExpenseItem } from '../types/audit';
 import { formatNPR } from '../utils/auditCalculations';
 import { Receipt, Plus, Trash2, CheckCircle2, TrendingUp } from 'lucide-react';
+import { NumberInput } from './NumberInput';
+import { uiScale } from '../utils/uiScale';
 
 interface ExpensesSectionProps {
   data: AuditData;
@@ -51,19 +53,8 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
     onAdminExpensesChange(data.adminExpenses.filter((item) => item.id !== id));
   };
 
-  const labelSize =
-    fontSize === 'xlarge'
-      ? 'text-lg font-bold'
-      : fontSize === 'large'
-      ? 'text-base font-bold'
-      : 'text-sm font-bold';
+  const { labelSize, inputSize } = uiScale(fontSize);
 
-  const inputSize =
-    fontSize === 'xlarge'
-      ? 'text-lg py-3 px-3.5'
-      : fontSize === 'large'
-      ? 'text-base py-2.5 px-3'
-      : 'text-sm sm:text-base py-2 px-3';
 
   return (
     <div className="space-y-8 sm:space-y-10">
@@ -76,20 +67,17 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
           </h3>
           <div className="space-y-5">
             <div>
-              <label className={`block text-slate-800 mb-2 ${labelSize}`}>
+              <label htmlFor="es-otherIncome-bankInterest" className={`block text-slate-800 mb-2 ${labelSize}`}>
                 Bank Interest Income (बैंक ब्याज आम्दानी)
               </label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
-                <input
-                  type="number"
-                  value={data.otherIncome.bankInterest || ''}
-                  onChange={(e) =>
-                    onOtherIncomeChange({
+                <NumberInput id="es-otherIncome-bankInterest"
+                  value={data.otherIncome.bankInterest}
+                  onValueChange={(v) => onOtherIncomeChange({
                       ...data.otherIncome,
-                      bankInterest: parseFloat(e.target.value) || 0,
-                    })
-                  }
+                      bankInterest: v,
+                    })}
                   placeholder="0.00"
                   className={`w-full pl-10 pr-4 bg-slate-50 border border-slate-300 rounded-xl font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
                 />
@@ -97,20 +85,17 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
             </div>
 
             <div>
-              <label className={`block text-slate-800 mb-2 ${labelSize}`}>
+              <label htmlFor="es-otherIncome-miscellaneousIncome" className={`block text-slate-800 mb-2 ${labelSize}`}>
                 Miscellaneous Income (विविध आम्दानी)
               </label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
-                <input
-                  type="number"
-                  value={data.otherIncome.miscellaneousIncome || ''}
-                  onChange={(e) =>
-                    onOtherIncomeChange({
+                <NumberInput id="es-otherIncome-miscellaneousIncome"
+                  value={data.otherIncome.miscellaneousIncome}
+                  onValueChange={(v) => onOtherIncomeChange({
                       ...data.otherIncome,
-                      miscellaneousIncome: parseFloat(e.target.value) || 0,
-                    })
-                  }
+                      miscellaneousIncome: v,
+                    })}
                   placeholder="0.00"
                   className={`w-full pl-10 pr-4 bg-slate-50 border border-slate-300 rounded-xl font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
                 />
@@ -126,20 +111,17 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
           </h3>
           <div className="space-y-5">
             <div>
-              <label className={`block text-slate-800 mb-2 ${labelSize}`}>
+              <label htmlFor="es-finance-interestOnLoan" className={`block text-slate-800 mb-2 ${labelSize}`}>
                 Interest on Loan (ऋणको ब्याज खर्च) *
               </label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
-                <input
-                  type="number"
-                  value={data.finance.interestOnLoan || ''}
-                  onChange={(e) =>
-                    onFinanceChange({
+                <NumberInput id="es-finance-interestOnLoan"
+                  value={data.finance.interestOnLoan}
+                  onValueChange={(v) => onFinanceChange({
                       ...data.finance,
-                      interestOnLoan: parseFloat(e.target.value) || 0,
-                    })
-                  }
+                      interestOnLoan: v,
+                    })}
                   placeholder="0.00"
                   className={`w-full pl-10 pr-4 bg-slate-50 border border-slate-300 rounded-xl font-mono text-slate-900 font-semibold focus:bg-white focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
                 />
@@ -147,20 +129,17 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
             </div>
 
             <div>
-              <label className={`block text-slate-800 mb-2 ${labelSize}`}>
+              <label htmlFor="es-finance-bankCharges" className={`block text-slate-800 mb-2 ${labelSize}`}>
                 Bank Service Charges (बैंक सेवा शुल्क)
               </label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
-                <input
-                  type="number"
-                  value={data.finance.bankCharges || ''}
-                  onChange={(e) =>
-                    onFinanceChange({
+                <NumberInput id="es-finance-bankCharges"
+                  value={data.finance.bankCharges}
+                  onValueChange={(v) => onFinanceChange({
                       ...data.finance,
-                      bankCharges: parseFloat(e.target.value) || 0,
-                    })
-                  }
+                      bankCharges: v,
+                    })}
                   placeholder="0.00"
                   className={`w-full pl-10 pr-4 bg-slate-50 border border-slate-300 rounded-xl font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
                 />
@@ -225,19 +204,17 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
                     />
                   </td>
                   <td className="py-3.5 px-4 text-right">
-                    <input
-                      type="number"
-                      value={item.currentYear || ''}
-                      onChange={(e) => updateExpense(item.id, 'currentYear', e.target.value)}
+                    <NumberInput
+                      value={item.currentYear}
+                      onValueChange={(v) => updateExpense(item.id, 'currentYear', v)}
                       placeholder="0.00"
                       className={`w-full text-right bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-500 rounded-lg px-3 py-2 font-mono font-semibold text-slate-900 shadow-2xs ${inputSize}`}
                     />
                   </td>
                   <td className="py-3.5 px-4 text-right">
-                    <input
-                      type="number"
-                      value={item.previousYear || ''}
-                      onChange={(e) => updateExpense(item.id, 'previousYear', e.target.value)}
+                    <NumberInput
+                      value={item.previousYear}
+                      onValueChange={(v) => updateExpense(item.id, 'previousYear', v)}
                       placeholder="0.00"
                       className={`w-full text-right bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-500 rounded-lg px-3 py-2 font-mono text-slate-600 shadow-2xs ${inputSize}`}
                     />
@@ -246,9 +223,11 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
                     <button
                       onClick={() => removeExpenseRow(item.id)}
                       className="p-1.5 text-slate-400 hover:text-rose-600 transition"
+                      type="button"
                       title="Delete Row"
+                      aria-label={`Delete expense row ${item.particular || ''}`.trim()}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </td>
                 </tr>
@@ -272,28 +251,28 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
         </div>
 
         {/* Real-time Profit & Loss Summary Card */}
-        <div className="bg-slate-900 text-white p-6 sm:p-8 border-t border-slate-800">
+        <div className="bg-[#18352d] text-white p-6 sm:p-8 border-t border-[#22463a]">
           <div className="flex items-center gap-2 mb-3 text-emerald-400 font-bold text-sm">
             <CheckCircle2 className="w-4 h-4" />
             <span>INSTANT PROFIT & LOSS ENGINE (स्वतः निकालिएको नाफा नोक्सान नतिजा):</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-left">
-            <div className="bg-slate-800 p-4 rounded-xl border border-slate-700">
+            <div className="bg-[#22463a] p-4 rounded-xl border border-[#2f5446]">
               <span className="text-xs text-slate-400 block mb-1">Gross Profit (कुल नाफा)</span>
               <span className="text-xl font-bold font-mono text-slate-200">
                 रु. {formatNPR(report.grossProfitCurrent)}
               </span>
             </div>
 
-            <div className="bg-slate-800 p-4 rounded-xl border border-slate-700">
+            <div className="bg-[#22463a] p-4 rounded-xl border border-[#2f5446]">
               <span className="text-xs text-slate-400 block mb-1">Total Admin Expenses (प्रशासनिक खर्च)</span>
               <span className="text-xl font-bold font-mono text-rose-300">
                 रु. {formatNPR(report.totalAdminExpensesCurrent)}
               </span>
             </div>
 
-            <div className="bg-slate-800 p-4 rounded-xl border border-slate-700">
+            <div className="bg-[#22463a] p-4 rounded-xl border border-[#2f5446]">
               <span className="text-xs text-slate-400 block mb-1">Depreciation (ह्रासकट्टी)</span>
               <span className="text-xl font-bold font-mono text-amber-300">
                 रु. {formatNPR(report.totalDepreciationCurrent)}

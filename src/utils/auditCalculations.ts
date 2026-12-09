@@ -34,6 +34,20 @@ export function calculateFixedAssetAmounts(
   };
 }
 
+/** VAT rate in Nepal (मूल्य अभिवृद्धि कर ऐन, २०५२). VAT in the reconciliation is always this rate. */
+export const VAT_RATE = 0.13;
+
+const roundToPaisa = (n: number) => Math.round(n * 100) / 100;
+
+/** VAT on a taxable amount, rounded to the paisa. */
+export const vatOn = (taxableValue: number | undefined) => roundToPaisa((taxableValue || 0) * VAT_RATE);
+
+/** Sales VAT of a month: always 13% of taxable sales, whatever an older save stored. */
+export const getSalesVat = (m: VatMonthRecord) => vatOn(m.taxableSales);
+
+/** Purchase VAT of a month: always 13% of taxable purchases, whatever an older save stored. */
+export const getPurchaseVat = (m: VatMonthRecord) => vatOn(m.taxablePurchase);
+
 /**
  * Payable column of the VAT reconciliation, month by month:
  *   payable = previous month's payable (with its sign) + (purchase VAT − sales VAT)
@@ -44,8 +58,8 @@ export function calculateFixedAssetAmounts(
 export function calculateVatRunningPayable(records: VatMonthRecord[], opening = 0): number[] {
   let running = Math.round((opening || 0) * 100) / 100;
   return records.map((m) => {
-    const purchaseVat = (m.purchaseVat || 0) + (m.thapGhatPurchaseVat || 0);
-    const salesVat = (m.salesVat || 0) + (m.thapGhatSalesVat || 0);
+    const purchaseVat = getPurchaseVat(m) + (m.thapGhatPurchaseVat || 0);
+    const salesVat = getSalesVat(m) + (m.thapGhatSalesVat || 0);
     running = Math.round((running + purchaseVat - salesVat) * 100) / 100;
     return running;
   });
@@ -74,7 +88,7 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     0
   );
   const totalVatFreeSalesVatRec = totalDiscountedSalesVatRec;
-  const totalSalesVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.salesVat || 0), 0);
+  const totalSalesVatRec = data.vatReconciliation.reduce((sum, m) => sum + getSalesVat(m), 0);
   const totalThapGhatSalesVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.thapGhatSalesVat || 0), 0);
 
   const totalTaxablePurchaseVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.taxablePurchase || 0), 0);
@@ -83,7 +97,7 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     0
   );
   const totalVatFreePurchaseVatRec = totalDiscountedPurchaseVatRec;
-  const totalPurchaseVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.purchaseVat || 0), 0);
+  const totalPurchaseVatRec = data.vatReconciliation.reduce((sum, m) => sum + getPurchaseVat(m), 0);
   const totalThapGhatPurchaseVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.thapGhatPurchaseVat || 0), 0);
   const totalVatPaidVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.vatPaidToBank || 0), 0);
   // Closing balance of the running Payable column (Ashadh), not a sum of the running balances.
@@ -126,9 +140,9 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     totalFixedAssetsNetBlockPrevious += asset.previousYearNetValue || 0;
   });
 
-  // Prior-year depreciation cannot be derived reliably from closing net book value alone.
-  // Do not invent a fixed 25% comparative charge when the prior-year movement schedule is absent.
-  totalDepreciationPrevious = 0;
+  // Prior-year depreciation cannot be derived from closing net book value alone, so it is
+  // entered (or carried by "Start next fiscal year") rather than invented.
+  totalDepreciationPrevious = data.previousYear?.depreciation || 0;
 
   // 3. Trading & Cost of Goods Sold. Mirrors workbook: opening stock + purchases + direct costs - closing stock.\n  // Do not clamp COGS at zero: that hides inconsistent/negative stock movements which should be reviewed.
   const costOfGoodsAvailableCurrent =
@@ -171,7 +185,8 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
 
   // 5. Income Tax Calculation (Schedule 8 / Nepal Income Tax Act 2058)
   let calculatedTaxLiabilityCurrent = 0;
-  let calculatedTaxLiabilityPrevious = 0;
+  // Last year's tax was computed under last year's rules; use the provision actually made.
+  const calculatedTaxLiabilityPrevious = data.previousYear?.taxProvision || 0;
 
   // Taxable business income can include Section 14 disallowed interest adjustment
   const taxableBusinessIncome = Math.max(0, profitBeforeTaxCurrent + (data.finance.disallowedInterestSec14 || 0) - (data.taxSettings.donationSec12 || 0));
@@ -260,7 +275,9 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     (data.capital.withdrawalsDrawings || 0);
 
   const closingReservesAndSurplusPrevious =
-    (data.reserves.previousYearOpeningSurplus || 0) + netProfitAfterTaxPrevious;
+    (data.reserves.previousYearOpeningSurplus || 0) +
+    netProfitAfterTaxPrevious -
+    (data.previousYear?.drawings || 0);
 
   // 8. Capital & Equity (Schedule 1)
   const totalProprietorFundCurrent =

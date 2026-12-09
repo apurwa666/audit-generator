@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useDialog } from './ui/DialogProvider';
 import { AppUser, getStoredUsers, saveUsers, adminAddUser, deleteStoredUser } from '../utils/authService';
 import { AuditData } from '../types/audit';
 import {
@@ -33,6 +34,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   onLoadAuditRecord,
 }) => {
   const [users, setUsers] = useState<AppUser[]>(() => getStoredUsers());
+  const dialog = useDialog();
   const [newUsername, setNewUsername] = useState('');
   const [newPan, setNewPan] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -58,8 +60,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
-  const handleDeleteUser = (id: string, name: string) => {
-    if (window.confirm(`के तपाईं प्रयोगकर्ता "${name}" हटाउन निश्चित हुनुहुन्छ? (Delete user ${name}?)`)) {
+  const handleDeleteUser = async (id: string, name: string) => {
+    const ok = await dialog.confirm({
+      title: `Delete user "${name}"? (प्रयोगकर्ता हटाउने?)`,
+      message: 'They will no longer be able to sign in.',
+      tone: 'danger',
+      confirmLabel: 'Delete user',
+    });
+    if (ok) {
       deleteStoredUser(id);
       refreshUserList();
       setMsg(`प्रयोगकर्ता "${name}" हटाइयो (User removed).`);
@@ -263,10 +271,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
             <form onSubmit={handleCreateUser} className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
               <div>
-                <label className="block text-slate-300 text-xs font-semibold mb-1.5">
+                <label htmlFor="ap-newUsername" className="block text-slate-300 text-xs font-semibold mb-1.5">
                   प्रयोगकर्ता नाम वा फोन (Phone / Username) *
                 </label>
-                <input
+                <input id="ap-newUsername"
                   type="text"
                   placeholder="फोन वा नाम (Phone / Username)"
                   value={newUsername}
@@ -277,10 +285,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-300 text-xs font-semibold mb-1.5">
+                <label htmlFor="ap-newPan" className="block text-slate-300 text-xs font-semibold mb-1.5">
                   ९ अंकको प्यान (9-Digit PAN) *
                 </label>
-                <input
+                <input id="ap-newPan"
                   type="text"
                   placeholder="९ अंकको प्यान (9-Digit PAN)"
                   value={newPan}
@@ -291,10 +299,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-300 text-xs font-semibold mb-1.5">
+                <label htmlFor="ap-newPassword" className="block text-slate-300 text-xs font-semibold mb-1.5">
                   पासवर्ड (Password) *
                 </label>
-                <input
+                <input id="ap-newPassword"
                   type="text"
                   placeholder="पासवर्ड (Password)"
                   value={newPassword}
@@ -305,10 +313,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-300 text-xs font-semibold mb-1.5">
+                <label htmlFor="ap-newRole" className="block text-slate-300 text-xs font-semibold mb-1.5">
                   भूमिका (User Role)
                 </label>
-                <select
+                <select id="ap-newRole"
                   value={newRole}
                   onChange={(e) => setNewRole(e.target.value as 'admin' | 'user')}
                   className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-600 rounded-xl text-white text-sm focus:outline-none focus:border-emerald-500"

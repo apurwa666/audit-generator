@@ -12,16 +12,23 @@ import {
   Plus,
   Settings,
   ShieldCheck,
+  TrendingUp,
   Users,
 } from 'lucide-react';
+import { formatNPR } from '../utils/auditCalculations';
+import { AppSidebar, SIDEBAR_OFFSET, SidebarLink, UserAvatar } from './layout/AppSidebar';
 import { AppUser } from '../utils/authService';
-import { AuditData, CalculatedReport } from '../types/audit';
+import { AuditData, AuditTab, CalculatedReport } from '../types/audit';
+import { AuditCheck, failedChecks } from '../utils/auditChecks';
+import { AuditChecksPanel } from './AuditChecksPanel';
 
 interface AuditDashboardProps {
   currentUser: AppUser;
   data: AuditData;
   report: CalculatedReport;
   missingFields: string[];
+  checks: AuditCheck[];
+  onOpenTab: (tab: AuditTab) => void;
   onOpenAudit: () => void;
   onOpenAdmin: () => void;
   onLogout: () => void;
@@ -35,6 +42,8 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
   data,
   report,
   missingFields,
+  checks,
+  onOpenTab,
   onOpenAudit,
   onOpenAdmin,
   onLogout,
@@ -43,52 +52,30 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
   const fiscalYear = data.client.currentFiscalYear?.trim() || 'Financial year not set';
   const profileReady = missingFields.length === 0;
   const hasClient = Boolean(data.client.entityName?.trim());
-  const balanceStatus = report.isBalancedCurrent;
+  const failingChecks = failedChecks(checks);
 
   return (
     <div className="min-h-screen bg-[#f6f7f5] text-[#18352d]">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-56 flex-col border-r border-[#e5e8e3] bg-[#efF0eb] lg:flex">
-        <div className="flex h-17 items-center border-b border-[#e3e6df] px-7">
-          <div className="text-[25px] font-semibold tracking-tight text-[#236d55]">Lekha<span className="text-[#18352d]">.</span></div>
-        </div>
-        <nav className="flex-1 space-y-1 px-3 py-5">
-          <div className="flex items-center gap-3 rounded-xl bg-[#287b60] px-4 py-3 text-sm font-semibold text-white shadow-sm">
-            <LayoutDashboard size={18} /> Dashboard
-          </div>
-          <button onClick={onOpenAudit} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm text-[#38534a] transition hover:bg-white">
-            <BriefcaseBusiness size={18} /> Current audit
-          </button>
-          <button onClick={onOpenAudit} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm text-[#38534a] transition hover:bg-white">
-            <FileText size={18} /> Financial report
-          </button>
+      <AppSidebar currentUser={currentUser} onLogout={onLogout}>
+        <div className="space-y-1">
+          <SidebarLink icon={<LayoutDashboard size={18} />} label="Dashboard" active onClick={() => undefined} />
+          <SidebarLink icon={<BriefcaseBusiness size={18} />} label="Current audit" onClick={() => onOpenTab('profile')} />
+          <SidebarLink icon={<FileText size={18} />} label="Financial report" onClick={() => onOpenTab('report')} />
           {currentUser.role === 'admin' && (
-            <button onClick={onOpenAdmin} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm text-[#38534a] transition hover:bg-white">
-              <Settings size={18} /> Administration
-            </button>
+            <SidebarLink icon={<Settings size={18} />} label="Administration" onClick={onOpenAdmin} />
           )}
-        </nav>
-        <div className="border-t border-[#e3e6df] p-4">
-          <div className="mb-3 flex items-center gap-3 px-1">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#d8e9df] text-xs font-bold text-[#236d55]">
-              {(currentUser.name || currentUser.identifier).slice(0, 2).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <div className="truncate text-sm font-semibold">{currentUser.name || currentUser.identifier}</div>
-              <div className="text-xs text-[#7b8982]">Audit firm workspace</div>
-            </div>
-          </div>
-          <button onClick={onLogout} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-[#66766e] hover:bg-white hover:text-[#18352d]">
-            <LogOut size={16} /> Sign out
-          </button>
         </div>
-      </aside>
+      </AppSidebar>
 
-      <div className="lg:pl-56">
+      <div className={SIDEBAR_OFFSET}>
         <header className="sticky top-0 z-10 flex h-17 items-center justify-between border-b border-[#e5e8e3] bg-white/95 px-5 backdrop-blur sm:px-8">
           <div className="text-sm text-[#77847d]">Firm workspace <span className="px-2 text-[#c0c8c2]">/</span> <span className="font-medium text-[#24473a]">Dashboard</span></div>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-[#66766e] sm:inline">{currentUser.name || currentUser.identifier}</span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e4eee7] text-xs font-bold text-[#287b60]">{(currentUser.name || currentUser.identifier).slice(0, 2).toUpperCase()}</div>
+            <UserAvatar user={currentUser} />
+            <button type="button" onClick={onLogout} aria-label="Sign out" title="Sign out" className="rounded-lg p-2 text-[#66766e] hover:bg-[#f2f5f2] lg:hidden">
+              <LogOut size={18} aria-hidden="true" />
+            </button>
           </div>
         </header>
 
@@ -105,11 +92,17 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
           </div>
 
           <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <MetricCard icon={<BriefcaseBusiness size={18} />} label="Current client" value={hasClient ? '1' : '0'} detail={hasClient ? 'Audit workspace in progress' : 'No client details entered yet'} />
+            <MetricCard icon={<TrendingUp size={18} />} label="Net profit" value={hasClient ? `रु. ${formatNPR(report.netProfitAfterTaxCurrent)}` : '—'} detail={hasClient ? `After tax · FY ${data.client.currentFiscalYear || '—'}` : 'No client details entered yet'} />
             <MetricCard icon={<ClipboardCheck size={18} />} label="Profile details" value={profileReady ? 'Ready' : `${missingFields.length} left`} detail={profileReady ? 'Required details are present' : 'Complete required client details'} />
-            <MetricCard icon={<ShieldCheck size={18} />} label="Balance sheet" value={balanceStatus ? 'Balanced' : 'Needs review'} detail={balanceStatus ? 'Current calculation balances' : 'Check the current difference'} />
+            <MetricCard icon={<ShieldCheck size={18} />} label="Cross-checks" value={failingChecks.length === 0 ? 'All pass' : `${failingChecks.length} to review`} detail={report.isBalancedCurrent ? `Balance sheet balances · ${checks.length} checks run` : 'Balance sheet does not balance'} />
             <MetricCard icon={<CalendarDays size={18} />} label="Financial year" value={data.client.currentFiscalYear || '—'} detail="Current audit period" />
           </section>
+
+          {hasClient && (
+            <div className="mb-6">
+              <AuditChecksPanel checks={checks} onGoTo={onOpenTab} />
+            </div>
+          )}
 
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]">
             <section className="rounded-2xl border border-[#e3e8e2] bg-white p-5 shadow-[0_2px_8px_rgba(25,55,42,0.035)] sm:p-6">
@@ -150,9 +143,9 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
               <h2 className="text-lg font-semibold text-[#18382e]">Quick access</h2>
               <p className="mt-1 text-sm text-[#829087]">Jump directly to a section of the audit.</p>
               <div className="mt-4 space-y-2">
-                <QuickLink icon={<Users size={17} />} title="Client and auditor details" description="Firm profile, client information and format" onClick={onOpenAudit} />
-                <QuickLink icon={<FileText size={17} />} title="Financial entries" description="Trading, expenses and fixed assets" onClick={onOpenAudit} />
-                <QuickLink icon={<ClipboardCheck size={17} />} title="Financial statements" description="Balance sheet, tax and report preview" onClick={onOpenAudit} />
+                <QuickLink icon={<Users size={17} />} title="Client and auditor details" description="Firm profile, client information and format" onClick={() => onOpenTab('profile')} />
+                <QuickLink icon={<FileText size={17} />} title="Financial entries" description="Trading, expenses and fixed assets" onClick={() => onOpenTab('trading')} />
+                <QuickLink icon={<ClipboardCheck size={17} />} title="Financial statements" description="Balance sheet, tax and report preview" onClick={() => onOpenTab('balanceSheet')} />
               </div>
               <div className={`mt-5 rounded-xl p-4 ${profileReady ? 'bg-[#eff8f1]' : 'bg-[#fff8e9]'}`}>
                 <div className="flex items-start gap-2.5">
@@ -179,15 +172,15 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
 
 const MetricCard: React.FC<{ icon: React.ReactNode; label: string; value: string; detail: string }> = ({ icon, label, value, detail }) => (
   <div className="rounded-2xl border border-[#e3e8e2] bg-white p-5 shadow-[0_2px_8px_rgba(25,55,42,0.035)]">
-    <div className="mb-4 flex items-center justify-between text-[#7d8c83]"><span className="text-sm">{label}</span><span className="rounded-lg bg-[#eff5f0] p-2 text-[#287b60]">{icon}</span></div>
-    <div className="text-2xl font-semibold tracking-tight text-[#19392e]">{value}</div>
+    <div className="mb-4 flex items-center justify-between text-[#7d8c83]"><span className="text-sm">{label}</span><span aria-hidden="true" className="rounded-lg bg-[#eff5f0] p-2 text-[#287b60]">{icon}</span></div>
+    <div className="text-2xl font-semibold tracking-tight text-[#19392e] break-words">{value}</div>
     <div className="mt-1 text-xs text-[#89958e]">{detail}</div>
   </div>
 );
 
 const QuickLink: React.FC<{ icon: React.ReactNode; title: string; description: string; onClick: () => void }> = ({ icon, title, description, onClick }) => (
   <button onClick={onClick} className="flex w-full items-center gap-3 rounded-xl border border-transparent p-3 text-left transition hover:border-[#e4ebe4] hover:bg-[#f8faf7]">
-    <span className="rounded-lg bg-[#eff5f0] p-2.5 text-[#287b60]">{icon}</span>
+    <span aria-hidden="true" className="rounded-lg bg-[#eff5f0] p-2.5 text-[#287b60]">{icon}</span>
     <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#29483b]">{title}</span><span className="mt-0.5 block text-xs text-[#89958e]">{description}</span></span>
     <ArrowRight size={16} className="text-[#9aa69e]" />
   </button>

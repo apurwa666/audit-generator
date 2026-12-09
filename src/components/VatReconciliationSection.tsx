@@ -1,7 +1,17 @@
 import React from 'react';
 import { AuditData, CalculatedReport, VatMonthRecord } from '../types/audit';
-import { calculateVatRunningPayable, formatNPR, getConfirmedVatOpening, getSuggestedVatOpening } from '../utils/auditCalculations';
-import { FileSpreadsheet, Sparkles, CheckCircle2, XCircle, ShoppingBag, ShoppingCart } from 'lucide-react';
+import {
+  calculateVatRunningPayable,
+  formatNPR,
+  getConfirmedVatOpening,
+  getPurchaseVat,
+  getSalesVat,
+  getSuggestedVatOpening,
+  vatOn,
+} from '../utils/auditCalculations';
+import { FileSpreadsheet, Percent, CheckCircle2, XCircle, ShoppingBag, ShoppingCart } from 'lucide-react';
+import { NumberInput } from './NumberInput';
+import { uiScale } from '../utils/uiScale';
 
 interface VatReconciliationSectionProps {
   data: AuditData;
@@ -27,56 +37,26 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
   const confirmedOpening = getConfirmedVatOpening(data);
   const previousFY = data.client.previousFiscalYear || 'अघिल्लो वर्ष';
 
-  const updateRecord = (index: number, field: keyof VatMonthRecord, value: any) => {
+  const updateRecord = (index: number, field: keyof VatMonthRecord, value: number) => {
     const updated = [...records];
-    const numVal = parseFloat(value) || 0;
+    updated[index] = { ...updated[index], [field]: value };
 
-    updated[index] = {
-      ...updated[index],
-      [field]: numVal,
-    };
-
-    // Auto calculate 13% VAT if taxable sales or taxable purchases change
+    // VAT is always 13% of the taxable value; the stored copy is kept in step for older readers.
     if (field === 'taxableSales') {
-      updated[index].salesVat = Math.round(numVal * 0.13 * 100) / 100;
-      // Sync alias
-      updated[index].vatFreeSales = updated[index].discountedSales || 0;
+      updated[index].salesVat = vatOn(value);
+      updated[index].vatFreeSales = updated[index].discountedSales || 0; // alias
     }
-    if (field === 'discountedSales') {
-      updated[index].vatFreeSales = numVal;
-    }
+    if (field === 'discountedSales') updated[index].vatFreeSales = value;
     if (field === 'taxablePurchase') {
-      updated[index].purchaseVat = Math.round(numVal * 0.13 * 100) / 100;
-      updated[index].vatFreePurchase = updated[index].discountedPurchase || 0;
+      updated[index].purchaseVat = vatOn(value);
+      updated[index].vatFreePurchase = updated[index].discountedPurchase || 0; // alias
     }
-    if (field === 'discountedPurchase') {
-      updated[index].vatFreePurchase = numVal;
-    }
+    if (field === 'discountedPurchase') updated[index].vatFreePurchase = value;
 
     onChange(updated);
   };
 
-  const autoComputeAll13PercentVat = () => {
-    const updated = records.map((r) => {
-      const salesVat = Math.round((r.taxableSales || 0) * 0.13 * 100) / 100;
-      const purchaseVat = Math.round((r.taxablePurchase || 0) * 0.13 * 100) / 100;
-      return {
-        ...r,
-        salesVat,
-        purchaseVat,
-        vatFreeSales: r.discountedSales || r.vatFreeSales || 0,
-        vatFreePurchase: r.discountedPurchase || r.vatFreePurchase || 0,
-      };
-    });
-    onChange(updated);
-  };
-
-  const inputSize =
-    fontSize === 'xlarge'
-      ? 'text-base p-1.5'
-      : fontSize === 'large'
-      ? 'text-sm p-1'
-      : 'text-xs p-1';
+  const { inputSize } = uiScale(fontSize, 'table');
 
   // Format amount with accounting brackets for negative (credit) numbers e.g. (120,284.00)
   const formatAccountingNPR = (val?: number) => {
@@ -111,6 +91,22 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
   const closingPayable = runningPayable.length ? runningPayable[runningPayable.length - 1] : confirmedOpening;
   const totalPaid = records.reduce((s, m) => s + (m.vatPaidToBank || 0), 0);
 
+
+  // Enter moves down the same column, Shift+Enter up, like a spreadsheet.
+  const moveByEnter = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Enter') return;
+    const target = e.target as HTMLElement;
+    const row = target.dataset.gridRow;
+    const col = target.dataset.gridCol;
+    if (row === undefined || !col) return;
+    e.preventDefault();
+    const next = Number(row) + (e.shiftKey ? -1 : 1);
+    const el = e.currentTarget.querySelector<HTMLInputElement>(`[data-grid-row="${next}"][data-grid-col="${col}"]`);
+    if (el) {
+      el.focus();
+      el.select?.();
+    }
+  };
   return (
     <div className="space-y-6">
       {/* Top Banner and Actions */}
@@ -131,19 +127,18 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={autoComputeAll13PercentVat}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm transition cursor-pointer shadow-xs"
+        <div
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold text-xs sm:text-sm"
+          title="VAT columns are always 13% of the taxable value"
         >
-          <Sparkles className="w-4 h-4 text-emerald-200" />
-          <span>१३% भ्याट तथा मिलान स्वतः हिसाब गर्नुहोस् (Auto-calculate 13% VAT)</span>
-        </button>
+          <Percent className="w-4 h-4 text-emerald-700" />
+          <span>भ्याट सधैं करयोग्य मूल्यको १३% (VAT fixed at 13%)</span>
+        </div>
       </div>
 
       {/* Main 10-Column VAT Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="p-4 bg-slate-900 text-white flex flex-wrap items-center justify-between border-b border-slate-800">
+        <div className="p-4 bg-[#18352d] text-white flex flex-wrap items-center justify-between border-b border-[#22463a]">
           <div>
             <div className="text-base font-bold font-sans tracking-wide uppercase">
               {data.client.entityName ? data.client.entityName.toUpperCase() : 'ग्राहक कम्पनी / फर्मको नाम (Audited Entity Name)'}
@@ -152,46 +147,47 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
               {data.client.address || 'नेपाल'} • VAT RECONCILIATION • FY {data.client.currentFiscalYear}
             </div>
           </div>
-          <span className="text-xs font-mono bg-slate-800 text-emerald-400 px-3 py-1 rounded-md border border-slate-700">
+          <span className="text-xs font-mono bg-[#22463a] text-emerald-400 px-3 py-1 rounded-md border border-[#2f5446]">
             IRD 10-Column Format
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="max-h-[70vh] overflow-auto" onKeyDown={moveByEnter}>
           <table className="w-full text-left border-collapse min-w-[1200px]">
-            <thead>
+            {/* Header, total row and month column stay in view while scrolling */}
+            <thead className="sticky top-0 z-20">
               {/* Row 1: Group Headers */}
-              <tr className="bg-slate-800 text-white text-xs font-bold uppercase tracking-wider">
-                <th rowSpan={2} className="py-3 px-3 w-40 border-r border-slate-700 bg-slate-900 text-center">
+              <tr className="bg-[#22463a] text-white text-xs font-bold uppercase tracking-wider">
+                <th rowSpan={2} className="sticky left-0 z-30 py-3 px-3 w-40 border-r border-[#2f5446] bg-[#18352d] text-center">
                   Month
                 </th>
-                <th colSpan={4} className="py-2.5 px-3 text-center border-r border-slate-700 bg-emerald-950/80">
+                <th colSpan={4} className="py-2.5 px-3 text-center border-r border-[#2f5446] bg-emerald-950/80">
                   Sales
                 </th>
-                <th colSpan={4} className="py-2.5 px-3 text-center border-r border-slate-700 bg-indigo-950/80">
+                <th colSpan={4} className="py-2.5 px-3 text-center border-r border-[#2f5446] bg-indigo-950/80">
                   Purchase
                 </th>
-                <th rowSpan={2} className="py-3 px-3 text-right w-32 border-r border-slate-700 bg-amber-950/70">
+                <th rowSpan={2} className="py-3 px-3 text-right w-32 border-r border-[#2f5446] bg-amber-950/70">
                   Payable
                 </th>
-                <th rowSpan={2} className="py-3 px-3 text-right w-28 bg-slate-900">
+                <th rowSpan={2} className="py-3 px-3 text-right w-28 bg-[#18352d]">
                   Paid
                 </th>
               </tr>
 
               {/* Row 2: Sub-headers */}
-              <tr className="bg-slate-700 text-slate-200 text-xs font-bold">
+              <tr className="bg-[#2c5245] text-slate-200 text-xs font-bold">
                 {/* Sales Columns */}
-                <th className="py-2 px-2.5 text-right w-32 border-r border-slate-600 bg-emerald-900/30">Taxable Value</th>
-                <th className="py-2 px-2 text-right w-28 border-r border-slate-600 bg-emerald-900/40 text-emerald-300">VAT</th>
-                <th className="py-2 px-2.5 text-right w-32 border-r border-slate-600 bg-emerald-900/30">Discounted Sales</th>
-                <th className="py-2 px-2 text-right w-28 border-r border-slate-700 bg-emerald-900/30">Thap Ghat Sales VAT</th>
+                <th className="py-2 px-2.5 text-right w-32 border-r border-[#3b6152] bg-emerald-900/30">Taxable Value</th>
+                <th className="py-2 px-2 text-right w-28 border-r border-[#3b6152] bg-emerald-900/40 text-emerald-300">VAT (13%)</th>
+                <th className="py-2 px-2.5 text-right w-32 border-r border-[#3b6152] bg-emerald-900/30">Discounted Sales</th>
+                <th className="py-2 px-2 text-right w-28 border-r border-[#2f5446] bg-emerald-900/30">Thap Ghat Sales VAT</th>
 
                 {/* Purchase Columns */}
-                <th className="py-2 px-2.5 text-right w-32 border-r border-slate-600 bg-indigo-900/30">Taxable Value</th>
-                <th className="py-2 px-2 text-right w-28 border-r border-slate-600 bg-indigo-900/40 text-indigo-300">VAT</th>
-                <th className="py-2 px-2.5 text-right w-32 border-r border-slate-600 bg-indigo-900/30">Discounted Purchase</th>
-                <th className="py-2 px-2 text-right w-28 border-r border-slate-700 bg-indigo-900/30">Thap Ghat Purchase VAT</th>
+                <th className="py-2 px-2.5 text-right w-32 border-r border-[#3b6152] bg-indigo-900/30">Taxable Value</th>
+                <th className="py-2 px-2 text-right w-28 border-r border-[#3b6152] bg-indigo-900/40 text-indigo-300">VAT (13%)</th>
+                <th className="py-2 px-2.5 text-right w-32 border-r border-[#3b6152] bg-indigo-900/30">Discounted Purchase</th>
+                <th className="py-2 px-2 text-right w-28 border-r border-[#2f5446] bg-indigo-900/30">Thap Ghat Purchase VAT</th>
               </tr>
             </thead>
 
@@ -200,13 +196,13 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
               <tr
                 className={
                   openingStatus === 'confirmed'
-                    ? 'bg-emerald-50/70'
+                    ? 'bg-emerald-50'
                     : openingStatus === 'denied'
                     ? 'bg-slate-100'
                     : 'bg-amber-50'
                 }
               >
-                <td className="py-2 px-3 font-sans font-bold text-slate-900 border-r border-slate-200">
+                <td className="sticky left-0 z-10 bg-inherit py-2 px-3 font-sans font-bold text-slate-900 border-r border-slate-200">
                   <div>Ashadh (असार)</div>
                   <div className="text-[11px] text-slate-500 font-normal">FY {previousFY} closing</div>
                 </td>
@@ -242,14 +238,11 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
                   </div>
                 </td>
                 <td className="py-1 px-1.5 text-right border-r border-slate-200 bg-amber-50/40">
-                  <input
-                    type="number"
-                    data-allow-negative="true"
-                    value={openingAmount || ''}
-                    onChange={(e) =>
-                      // Changing the figure needs a fresh confirmation.
-                      onOpeningChange({ amount: parseFloat(e.target.value) || 0, status: 'pending' })
-                    }
+                  <NumberInput
+                    value={openingAmount}
+                    allowNegative
+                    // Changing the figure needs a fresh confirmation.
+                    onValueChange={(v) => onOpeningChange({ amount: v, status: 'pending' })}
                     placeholder="0.00"
                     title="धनात्मक = क्रेडिट (credit carried forward), ऋणात्मक = तिर्नुपर्ने (payable)"
                     className={`w-full text-right bg-white border border-slate-200 rounded focus:border-amber-500 text-slate-900 font-bold ${inputSize}`}
@@ -265,47 +258,47 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
                 return (
                   <tr
                     key={m.monthName}
-                    className={index % 2 === 0 ? 'bg-white hover:bg-slate-50' : 'bg-slate-50/60 hover:bg-slate-50'}
+                    className={index % 2 === 0 ? 'bg-white hover:bg-[#f1f5f2]' : 'bg-[#f8faf9] hover:bg-[#f1f5f2]'}
                   >
                     {/* Month */}
-                    <td className="py-2 px-3 font-sans font-bold text-slate-900 border-r border-slate-200">
+                    <th scope="row" className="sticky left-0 z-10 bg-inherit py-2 px-3 text-left font-sans font-bold text-slate-900 border-r border-slate-200">
                       <div className="flex items-center justify-between">
                         <span>{m.monthName}</span>
                         <span className="text-[11px] text-slate-500 font-normal ml-1">
                           ({m.nepaliMonth || `महिना ${index + 1}`})
                         </span>
                       </div>
-                    </td>
+                    </th>
 
                     {/* Sales: Taxable Value */}
                     <td className="py-1 px-1.5 text-right border-r border-slate-200">
-                      <input
-                        type="number"
-                        value={m.taxableSales || ''}
-                        onChange={(e) => updateRecord(index, 'taxableSales', e.target.value)}
+                      <NumberInput
+                        value={m.taxableSales}
+                        onValueChange={(v) => updateRecord(index, 'taxableSales', v)}
+                        data-grid-row={index}
+                        data-grid-col="taxableSales"
+                        aria-label={`Taxable sales, ${m.monthName}`}
                         placeholder="0.00"
                         className={`w-full text-right bg-white border border-slate-200 rounded focus:border-emerald-500 text-slate-900 font-semibold ${inputSize}`}
                       />
                     </td>
 
-                    {/* Sales: VAT (13% Auto) */}
-                    <td className="py-1 px-1.5 text-right border-r border-slate-200 bg-emerald-50/30">
-                      <input
-                        type="number"
-                        value={m.salesVat || ''}
-                        onChange={(e) => updateRecord(index, 'salesVat', e.target.value)}
-                        placeholder="0.00"
-                        title="१३% स्वतः हिसाब हुने (Auto 13% or editable)"
-                        className={`w-full text-right bg-emerald-50/50 border border-slate-200 rounded text-emerald-950 font-bold focus:border-emerald-500 ${inputSize}`}
-                      />
+                    {/* Sales: VAT (fixed 13% of taxable value, not editable) */}
+                    <td
+                      className="py-1 px-2.5 text-right border-r border-slate-200 bg-emerald-50/50 text-emerald-950 font-bold"
+                      title="१३% स्वतः हिसाब हुने (Fixed 13% of taxable value)"
+                    >
+                      {formatAccountingNPR(getSalesVat(m))}
                     </td>
 
                     {/* Sales: Discounted Sales */}
                     <td className="py-1 px-1.5 text-right border-r border-slate-200">
-                      <input
-                        type="number"
+                      <NumberInput
                         value={m.discountedSales !== undefined ? (m.discountedSales || '') : (m.vatFreeSales || '')}
-                        onChange={(e) => updateRecord(index, 'discountedSales', e.target.value)}
+                        onValueChange={(v) => updateRecord(index, 'discountedSales', v)}
+                        data-grid-row={index}
+                        data-grid-col="discountedSales"
+                        aria-label={`Discounted sales, ${m.monthName}`}
                         placeholder="0.00"
                         className={`w-full text-right bg-white border border-slate-200 rounded focus:border-emerald-500 text-slate-900 ${inputSize}`}
                       />
@@ -313,10 +306,12 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
 
                     {/* Sales: Thap Ghat Sales VAT */}
                     <td className="py-1 px-1.5 text-right border-r border-slate-200">
-                      <input
-                        type="number"
-                        value={m.thapGhatSalesVat || ''}
-                        onChange={(e) => updateRecord(index, 'thapGhatSalesVat', e.target.value)}
+                      <NumberInput
+                        value={m.thapGhatSalesVat}
+                        onValueChange={(v) => updateRecord(index, 'thapGhatSalesVat', v)}
+                        data-grid-row={index}
+                        data-grid-col="thapGhatSalesVat"
+                        aria-label={`Thap ghat sales VAT, ${m.monthName}`}
                         placeholder="0.00"
                         className={`w-full text-right bg-white border border-slate-200 rounded focus:border-emerald-500 text-slate-900 ${inputSize}`}
                       />
@@ -324,33 +319,33 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
 
                     {/* Purchase: Taxable Value */}
                     <td className="py-1 px-1.5 text-right border-r border-slate-200">
-                      <input
-                        type="number"
-                        value={m.taxablePurchase || ''}
-                        onChange={(e) => updateRecord(index, 'taxablePurchase', e.target.value)}
+                      <NumberInput
+                        value={m.taxablePurchase}
+                        onValueChange={(v) => updateRecord(index, 'taxablePurchase', v)}
+                        data-grid-row={index}
+                        data-grid-col="taxablePurchase"
+                        aria-label={`Taxable purchase, ${m.monthName}`}
                         placeholder="0.00"
                         className={`w-full text-right bg-white border border-slate-200 rounded focus:border-indigo-500 text-slate-900 font-semibold ${inputSize}`}
                       />
                     </td>
 
-                    {/* Purchase: VAT (13% Auto) */}
-                    <td className="py-1 px-1.5 text-right border-r border-slate-200 bg-indigo-50/30">
-                      <input
-                        type="number"
-                        value={m.purchaseVat || ''}
-                        onChange={(e) => updateRecord(index, 'purchaseVat', e.target.value)}
-                        placeholder="0.00"
-                        title="१३% स्वतः हिसाब हुने (Auto 13% or editable)"
-                        className={`w-full text-right bg-indigo-50/50 border border-slate-200 rounded text-indigo-950 font-bold focus:border-indigo-500 ${inputSize}`}
-                      />
+                    {/* Purchase: VAT (fixed 13% of taxable value, not editable) */}
+                    <td
+                      className="py-1 px-2.5 text-right border-r border-slate-200 bg-indigo-50/50 text-indigo-950 font-bold"
+                      title="१३% स्वतः हिसाब हुने (Fixed 13% of taxable value)"
+                    >
+                      {formatAccountingNPR(getPurchaseVat(m))}
                     </td>
 
                     {/* Purchase: Discounted Purchase */}
                     <td className="py-1 px-1.5 text-right border-r border-slate-200">
-                      <input
-                        type="number"
+                      <NumberInput
                         value={m.discountedPurchase !== undefined ? (m.discountedPurchase || '') : (m.vatFreePurchase || '')}
-                        onChange={(e) => updateRecord(index, 'discountedPurchase', e.target.value)}
+                        onValueChange={(v) => updateRecord(index, 'discountedPurchase', v)}
+                        data-grid-row={index}
+                        data-grid-col="discountedPurchase"
+                        aria-label={`Discounted purchase, ${m.monthName}`}
                         placeholder="0.00"
                         className={`w-full text-right bg-white border border-slate-200 rounded focus:border-indigo-500 text-slate-900 ${inputSize}`}
                       />
@@ -358,10 +353,12 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
 
                     {/* Purchase: Thap Ghat Purchase VAT */}
                     <td className="py-1 px-1.5 text-right border-r border-slate-200">
-                      <input
-                        type="number"
-                        value={m.thapGhatPurchaseVat || ''}
-                        onChange={(e) => updateRecord(index, 'thapGhatPurchaseVat', e.target.value)}
+                      <NumberInput
+                        value={m.thapGhatPurchaseVat}
+                        onValueChange={(v) => updateRecord(index, 'thapGhatPurchaseVat', v)}
+                        data-grid-row={index}
+                        data-grid-col="thapGhatPurchaseVat"
+                        aria-label={`Thap ghat purchase VAT, ${m.monthName}`}
                         placeholder="0.00"
                         className={`w-full text-right bg-white border border-slate-200 rounded focus:border-indigo-500 text-slate-900 ${inputSize}`}
                       />
@@ -373,18 +370,20 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
                         payable < 0 ? 'text-amber-800' : 'text-slate-900'
                       }`}
                       title={`${formatAccountingNPR(previousPayable)} (previous month) + ${formatNPR(
-                        (m.purchaseVat || 0) + (m.thapGhatPurchaseVat || 0)
-                      )} (purchase VAT) − ${formatNPR((m.salesVat || 0) + (m.thapGhatSalesVat || 0))} (sales VAT)`}
+                        getPurchaseVat(m) + (m.thapGhatPurchaseVat || 0)
+                      )} (purchase VAT) − ${formatNPR(getSalesVat(m) + (m.thapGhatSalesVat || 0))} (sales VAT)`}
                     >
                       {formatAccountingNPR(payable)}
                     </td>
 
                     {/* Paid */}
                     <td className="py-1 px-1.5 text-right">
-                      <input
-                        type="number"
-                        value={m.vatPaidToBank || ''}
-                        onChange={(e) => updateRecord(index, 'vatPaidToBank', e.target.value)}
+                      <NumberInput
+                        value={m.vatPaidToBank}
+                        onValueChange={(v) => updateRecord(index, 'vatPaidToBank', v)}
+                        data-grid-row={index}
+                        data-grid-col="vatPaidToBank"
+                        aria-label={`VAT paid, ${m.monthName}`}
                         placeholder="0.00"
                         className={`w-full text-right bg-white border border-slate-200 rounded focus:border-emerald-500 text-slate-900 ${inputSize}`}
                       />
@@ -395,43 +394,43 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
             </tbody>
 
             {/* Total Row matching the image */}
-            <tfoot>
-              <tr className="bg-slate-900 text-white font-bold border-t-2 border-slate-800 text-xs sm:text-sm font-mono">
-                <td className="py-3 px-3 font-sans font-bold text-center border-r border-slate-700 bg-slate-950">
+            <tfoot className="sticky bottom-0 z-20">
+              <tr className="bg-[#18352d] text-white font-bold border-t-2 border-[#22463a] text-xs sm:text-sm font-mono">
+                <td className="sticky left-0 z-30 py-3 px-3 font-sans font-bold text-center border-r border-[#2f5446] bg-[#10291f]">
                   Total (कुल)
                 </td>
 
                 {/* Sales Totals */}
-                <td className="py-3 px-2 text-right border-r border-slate-700 text-emerald-300">
+                <td className="py-3 px-2 text-right border-r border-[#2f5446] text-emerald-300">
                   {formatNPR(totalTaxableSales)}
                 </td>
-                <td className="py-3 px-2 text-right border-r border-slate-700 text-emerald-400">
+                <td className="py-3 px-2 text-right border-r border-[#2f5446] text-emerald-400">
                   {formatNPR(totalSalesVat)}
                 </td>
-                <td className="py-3 px-2 text-right border-r border-slate-700 text-emerald-200">
+                <td className="py-3 px-2 text-right border-r border-[#2f5446] text-emerald-200">
                   {formatNPR(totalDiscountedSales)}
                 </td>
-                <td className="py-3 px-2 text-right border-r border-slate-700 text-slate-300">
+                <td className="py-3 px-2 text-right border-r border-[#2f5446] text-slate-300">
                   {formatAccountingNPR(totalThapGhatSalesVat)}
                 </td>
 
                 {/* Purchase Totals */}
-                <td className="py-3 px-2 text-right border-r border-slate-700 text-indigo-300">
+                <td className="py-3 px-2 text-right border-r border-[#2f5446] text-indigo-300">
                   {formatNPR(totalTaxablePurchase)}
                 </td>
-                <td className="py-3 px-2 text-right border-r border-slate-700 text-indigo-400">
+                <td className="py-3 px-2 text-right border-r border-[#2f5446] text-indigo-400">
                   {formatNPR(totalPurchaseVat)}
                 </td>
-                <td className="py-3 px-2 text-right border-r border-slate-700 text-indigo-200">
+                <td className="py-3 px-2 text-right border-r border-[#2f5446] text-indigo-200">
                   {formatNPR(totalDiscountedPurchase)}
                 </td>
-                <td className="py-3 px-2 text-right border-r border-slate-700 text-slate-300">
+                <td className="py-3 px-2 text-right border-r border-[#2f5446] text-slate-300">
                   {formatAccountingNPR(totalThapGhatPurchaseVat)}
                 </td>
 
                 {/* Payable & Paid Totals */}
                 <td
-                  className="py-3 px-2 text-right border-r border-slate-700 text-amber-300 font-bold"
+                  className="py-3 px-2 text-right border-r border-[#2f5446] text-amber-300 font-bold"
                   title="Closing balance at the end of Ashadh (असार मसान्तको बाँकी)"
                 >
                   {formatAccountingNPR(closingPayable)}

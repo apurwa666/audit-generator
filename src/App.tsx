@@ -5,10 +5,17 @@ import { calculateAuditReport, checkAuditDataCompleteness } from './utils/auditC
 import { exportAuditToExcel } from './utils/excelExporter';
 import { SAMPLE_D2_NS_STEEL, SAMPLE_D3_SAJHA_NIRMAN, BLANK_AUDIT_TEMPLATE } from './data/sampleAudits';
 import { getCurrentUser, logoutUser, AppUser } from './utils/authService';
+import { runAuditChecks } from './utils/auditChecks';
+import { nextFiscalYear, rollForwardToNextYear } from './utils/rollForward';
+
+import { getSectionStatuses } from './utils/sectionStatus';
+import { FontSize } from './utils/uiScale';
 
 import { AuditDashboard } from './components/AuditDashboard';
-import { Header } from './components/Header';
-import { TabsNavigation } from './components/TabsNavigation';
+import { WorkspaceShell } from './components/layout/WorkspaceShell';
+import { AUDIT_TAB_ORDER, stepFor } from './components/layout/auditSteps';
+import { useDialog } from './components/ui/DialogProvider';
+import { PreviousYearSection } from './components/PreviousYearSection';
 import { FirmClientProfile } from './components/FirmClientProfile';
 import { TradingCogsSection } from './components/TradingCogsSection';
 import { DailyTransactionDaybook } from './components/DailyTransactionDaybook';
@@ -21,14 +28,7 @@ import { AuditReportPreview } from './components/AuditReportPreview';
 import { LoginScreen } from './components/LoginScreen';
 import { AdminPage } from './components/AdminPage';
 
-import {
-  ArrowRight,
-  ArrowLeft,
-  FileSpreadsheet,
-  Printer,
-  RotateCcw,
-  BookOpen,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarPlus, Files, RotateCcw, Undo2, X } from 'lucide-react';
 
 const STORAGE_KEY = 'nepal_audit_app_current_data_v2';
 
@@ -39,7 +39,8 @@ export default function App() {
   const [showDashboard, setShowDashboard] = useState<boolean>(true);
 
   // Font size setting (default: large for senior auditing practitioners)
-  const [fontSize, setFontSize] = useState<'normal' | 'large' | 'xlarge'>('large');
+  const [fontSize, setFontSize] = useState<FontSize>('large');
+  const dialog = useDialog();
   const [activeTab, setActiveTab] = useState<AuditTab>('profile');
 
   // Default to clean empty template as required by user; load saved only if custom-entered
@@ -108,6 +109,18 @@ useEffect(() => {
   // Strict completeness check across mandatory audit entity & auditor fields
   const completenessStatus = useMemo(() => checkAuditDataCompleteness(data), [data]);
   const isDataComplete = completenessStatus.isComplete;
+
+  // Cross-checks between sections (balance sheet, VAT Rec vs trading, openings vs last year…)
+  const auditChecks = useMemo(() => runAuditChecks(data, report), [data, report]);
+
+  // Status badge of each step (problems from the cross-checks, or whether anything is entered)
+  const sectionStatuses = useMemo(
+    () => getSectionStatuses(AUDIT_TAB_ORDER, data, report, auditChecks),
+    [data, report, auditChecks]
+  );
+
+  // The finished year kept after "Start next fiscal year", so the step can be undone.
+  const [rolledFrom, setRolledFrom] = useState<AuditData | null>(null);
 
   // Handlers
  const handleLogout = () => {
@@ -195,53 +208,116 @@ useEffect(() => {
     setData((prev) => ({ ...prev, taxSettings }));
   };
 
-  // Sample Loaders
-  const loadD2Sample = () => {
-    if (window.confirm('Load D2 Audit Sample (NS Steel Furniture Center)? Unsaved changes will be replaced.')) {
-      setData(SAMPLE_D2_NS_STEEL);
+  /** Merges changed groups from the Previous Year tab. */
+  const handlePreviousYearFiguresChange = (patch: Partial<AuditData>) => {
+    setData((prev) => ({ ...prev, ...patch }));
+  };
+
+  const openTab = (tab: AuditTab) => {
+    setActiveTab(tab);
+    setShowDashboard(false);
+    window.scrollTo({ top: 0 });
+  };
+
+  const startNextFiscalYear = async () => {
+    const fy = data.client.currentFiscalYear;
+    const nextFY = nextFiscalYear(fy);
+    if (!nextFY) {
+      await dialog.notify({
+        title: 'Fiscal year needed (आर्थिक वर्ष चाहिन्छ)',
+        message: 'Enter the current fiscal year on the Firm & Client step first, e.g. 2081/82.',
+        tone: 'warning',
+      });
+      return;
+    }
+    const confirmed = await dialog.confirm({
+      title: `Start fiscal year ${nextFY}? (अर्को आर्थिक वर्ष सुरु गर्ने?)`,
+      items: [
+        <>Closing figures of {fy} become the openings of {nextFY}: capital, surplus, stock, fixed assets, VAT balance, daybook bank and cash.</>,
+        <>{fy} figures move to the previous-year column.</>,
+        <>Sales, purchases, expenses, VAT months, daybook entries and year-end balances start empty.</>,
+      ],
+      note: report.isBalancedCurrent ? (
+        <>This replaces {fy} in this browser. Download it to Excel first if you need a copy; you can undo until you leave this page.</>
+      ) : (
+        <>
+          {fy}'s balance sheet is off by रु. {report.balanceDifferenceCurrent.toFixed(2)}; the previous-year column of {nextFY} will
+          carry the same difference. This replaces {fy} in this browser; you can undo until you leave this page.
+        </>
+      ),
+      tone: 'warning',
+      confirmLabel: `Start ${nextFY}`,
+    });
+    if (!confirmed) return;
+    setRolledFrom(data);
+    setData(rollForwardToNextYear(data, report));
+    setActiveTab('profile');
+  };
+
+  const undoNextFiscalYear = async () => {
+    if (!rolledFrom) return;
+    const ok = await dialog.confirm({
+      title: `Go back to ${rolledFrom.client.currentFiscalYear}?`,
+      message: `Anything entered in ${data.client.currentFiscalYear} since starting it will be lost.`,
+      tone: 'warning',
+      confirmLabel: `Back to ${rolledFrom.client.currentFiscalYear}`,
+    });
+    if (ok) {
+      setData(rolledFrom);
+      setRolledFrom(null);
     }
   };
 
-  const loadD3Sample = () => {
-    if (window.confirm('Load D3 Audit Sample (M/S SAJHA NIRMAN SAMAGRI SUPPLIERS)? Unsaved changes will be replaced.')) {
-      setData(SAMPLE_D3_SAJHA_NIRMAN);
+  const loadSample = async (sample: AuditData, name: string) => {
+    const ok = await dialog.confirm({
+      title: `Load the ${name} sample?`,
+      message: 'The sample replaces the audit currently in this browser.',
+      tone: 'warning',
+      confirmLabel: 'Load sample',
+    });
+    if (ok) {
+      setData(sample);
+      setRolledFrom(null);
+      setActiveTab('profile');
     }
   };
 
-  const loadBlankTemplate = () => {
-    if (window.confirm('Clear all entries and start a Blank Audit Template (नयाँ खाली फारम)?')) {
+  const resetToBlank = async () => {
+    const ok = await dialog.confirm({
+      title: 'Clear the whole audit? (सबै विवरण मेटाउने?)',
+      message: `Every entry for ${data.client.entityName || 'this client'} is deleted and a blank form starts.`,
+      note: 'This cannot be undone. Download to Excel first if you need a copy.',
+      tone: 'danger',
+      requireText: 'RESET',
+      confirmLabel: 'Clear everything',
+    });
+    if (ok) {
       setData(BLANK_AUDIT_TEMPLATE);
+      setRolledFrom(null);
+      setActiveTab('profile');
     }
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!isDataComplete) {
-      alert(
-        'कृपया पहिले सबै आवश्यक विवरणहरू (फर्मको नाम, प्रोप्राइटर, प्यान नम्बर, लेखापरीक्षक) प्रविष्टि गर्नुहोस्। (Please enter required fields before downloading Excel).'
-      );
+      const go = await dialog.confirm({
+        title: 'Required details missing (आवश्यक विवरण बाँकी)',
+        message: 'Fill these in before downloading Excel:',
+        items: completenessStatus.missingFields,
+        confirmLabel: 'Go to Firm & Client',
+        cancelLabel: 'Close',
+      });
+      if (go) openTab('profile');
       return;
     }
     exportAuditToExcel(data, report);
   };
 
-  // Tab Order for Wizard Navigation
-  const tabSequence: AuditTab[] = [
-    'profile',
-    'trading',
-    'daybook',
-    'expenses',
-    'fixedAssets',
-    'balanceSheet',
-    'vat',
-    'tax',
-    'report',
-  ];
+  const currentTabIndex = AUDIT_TAB_ORDER.indexOf(activeTab);
+  const prevTab = currentTabIndex > 0 ? AUDIT_TAB_ORDER[currentTabIndex - 1] : null;
+  const nextTab = currentTabIndex < AUDIT_TAB_ORDER.length - 1 ? AUDIT_TAB_ORDER[currentTabIndex + 1] : null;
 
-  const currentTabIndex = tabSequence.indexOf(activeTab);
-  const prevTab = currentTabIndex > 0 ? tabSequence[currentTabIndex - 1] : null;
-  const nextTab = currentTabIndex < tabSequence.length - 1 ? tabSequence[currentTabIndex + 1] : null;
-
-  // 1. If not logged in, show senior-friendly Login Screen
+  // 1. Not logged in: login screen
   if (!currentUser) {
     return (
       <LoginScreen
@@ -255,300 +331,226 @@ useEffect(() => {
     );
   }
 
-  // 2. If Admin page requested
+  // 2. Admin page
   if (showAdminPage) {
-  return (
-    <AdminPage
-      currentUser={currentUser}
-      onBackToAudit={() => {
-        setShowAdminPage(false);
-        setShowDashboard(true);
-      }}
-      onLogout={handleLogout}
-      currentAuditData={data}
-      onLoadAuditRecord={(loaded) => setData(loaded)}
-    />
-  );
-}
-
-// 3. Show dashboard after login
-if (showDashboard) {
-  return (
-    <AuditDashboard
-      currentUser={currentUser}
-      data={data}
-      report={report}
-      missingFields={completenessStatus.missingFields}
-      onOpenAudit={() => {
-        setActiveTab('profile');
-        setShowDashboard(false);
-      }}
-      onOpenAdmin={() => setShowAdminPage(true)}
-      onLogout={handleLogout}
-    />
-  );
-}
-
-
-  // 4. Main Audit Application
-  return (
-    <div
-      className={`audit-app-shell min-h-screen bg-slate-100/90 text-slate-900 flex flex-col font-sans ${
-        fontSize === 'xlarge' ? 'text-lg' : fontSize === 'large' ? 'text-base' : 'text-sm'
-      }`}
-    >
-      {/* Top Application Header */}
-      <Header
+    return (
+      <AdminPage
         currentUser={currentUser}
+        onBackToAudit={() => {
+          setShowAdminPage(false);
+          setShowDashboard(true);
+        }}
         onLogout={handleLogout}
-        onOpenAdmin={() => setShowAdminPage(true)}
+        currentAuditData={data}
+        onLoadAuditRecord={(loaded) => setData(loaded)}
+      />
+    );
+  }
+
+  // 3. Dashboard after login
+  if (showDashboard) {
+    return (
+      <AuditDashboard
+        currentUser={currentUser}
         data={data}
         report={report}
-        fontSize={fontSize}
-        setFontSize={setFontSize}
-        onExportExcel={handleExportExcel}
-        onPrintPreview={() => setActiveTab('report')}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        isDataComplete={isDataComplete}
+        missingFields={completenessStatus.missingFields}
+        checks={auditChecks}
+        onOpenTab={openTab}
+        onOpenAudit={() => openTab('profile')}
+        onOpenAdmin={() => setShowAdminPage(true)}
+        onLogout={handleLogout}
       />
+    );
+  }
 
-      {/* Client Audit Info Ribbon (Clean, spacious status bar) */}
-      <div className="bg-slate-900 text-slate-200 border-b border-slate-800 px-4 py-3 no-print">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs sm:text-sm">
-          {/* Left: Audited Entity Info with generous spacing */}
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="p-1.5 rounded-lg bg-emerald-950 text-emerald-400 border border-emerald-800/60">
-              <BookOpen className="w-5 h-5" />
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="text-slate-400 font-medium">लेखापरीक्षण भइरहेको फर्म:</span>
-              <strong className="text-white font-black text-sm sm:text-base tracking-wide uppercase">
-                {data.client.entityName || 'ग्राहक फर्मको नाम प्रविष्टि गर्नुहोस्'}
-              </strong>
-              {data.client.panNo && (
-                <span className="font-mono bg-slate-800 text-amber-300 px-2.5 py-0.5 rounded font-bold border border-slate-700">
-                  PAN: {data.client.panNo}
-                </span>
-              )}
-              {data.client.address && (
-                <span className="text-slate-400 text-xs hidden md:inline">
-                  • {data.client.address}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Right: Fiscal Year, Template Format & Clean Reset Option */}
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-2 bg-slate-800/90 px-3 py-1.5 rounded-xl border border-slate-700/80">
-              <span className="text-slate-400 text-xs">आर्थिक वर्ष:</span>
-              <span className="font-mono text-emerald-300 font-black text-xs sm:text-sm">
-                {data.client.currentFiscalYear}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 bg-slate-800/90 px-3 py-1.5 rounded-xl border border-slate-700/80">
-              <span className="text-slate-400 text-xs">लेखा ढाँचा:</span>
-              <span className={`px-2.5 py-0.5 rounded font-black text-xs ${
-                (data.auditTemplateType || 'D2') === 'D2'
-                  ? 'bg-emerald-900/80 text-emerald-200 border border-emerald-700'
-                  : 'bg-amber-900/80 text-amber-200 border border-amber-700'
-              }`}>
-                {(data.auditTemplateType || 'D2') === 'D2' ? 'D2 (Trading NAS)' : 'D3 (Suppliers NAS)'}
-              </span>
-            </div>
-
-            <button
-              onClick={loadBlankTemplate}
-              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-950 hover:border-rose-700 text-slate-300 hover:text-rose-200 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer border border-slate-700"
-              title="नयाँ खाली फारम (Reset / Blank Audit)"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>खाली फारम (Reset)</span>
-            </button>
-          </div>
+  const rolloverBanner = rolledFrom && (
+    <div className="border-b border-[#cfe5d6] bg-[#eff8f1] px-4 py-2.5 sm:px-8 no-print" role="status">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 text-sm text-[#1f4d3c]">
+        <span>
+          Fiscal year <strong>{data.client.currentFiscalYear}</strong> started from{' '}
+          <strong>{rolledFrom.client.currentFiscalYear}</strong>. Confirm the Ashadh VAT balance on the VAT Rec step.
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={undoNextFiscalYear}
+            className="flex items-center gap-1.5 rounded-lg border border-[#b9d8c4] bg-white px-3 py-1 text-xs font-semibold text-[#1f4d3c] hover:bg-[#f6fbf7]"
+          >
+            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Undo
+          </button>
+          <button
+            type="button"
+            onClick={() => setRolledFrom(null)}
+            className="rounded p-1 text-[#1f4d3c] hover:bg-white"
+            aria-label="Dismiss"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       </div>
-
-      {/* Main Tab Navigation Bar */}
-      <TabsNavigation
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        fontSize={fontSize}
-        isDataComplete={isDataComplete}
-      />
-
-      {/* Main Content Workspace */}
-      <main className="audit-workspace flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 md:py-9">
-        {activeTab === 'profile' && (
-          <FirmClientProfile
-            auditor={data.auditor}
-            client={data.client}
-            onAuditorChange={handleAuditorChange}
-            onClientChange={handleClientChange}
-            fontSize={fontSize}
-            auditTemplateType={data.auditTemplateType || 'D2'}
-            onTemplateTypeChange={handleTemplateTypeChange}
-          />
-        )}
-
-        {activeTab === 'trading' && (
-          <TradingCogsSection
-            data={data}
-            report={report}
-            onChange={handleTradingChange}
-            fontSize={fontSize}
-          />
-        )}
-
-        {activeTab === 'daybook' && (
-          <DailyTransactionDaybook
-            data={data}
-            onChange={handleDaybookChange}
-            fontSize={fontSize}
-          />
-        )}
-
-        {activeTab === 'expenses' && (
-          <ExpensesSection
-            data={data}
-            report={report}
-            onAdminExpensesChange={handleAdminExpensesChange}
-            onOtherIncomeChange={handleOtherIncomeChange}
-            onFinanceChange={handleFinanceChange}
-            fontSize={fontSize}
-          />
-        )}
-
-        {activeTab === 'fixedAssets' && (
-          <FixedAssetsSection
-            data={data}
-            report={report}
-            onChange={handleFixedAssetsChange}
-            fontSize={fontSize}
-          />
-        )}
-
-        {activeTab === 'balanceSheet' && (
-          <BalanceSheetInputs
-            data={data}
-            report={report}
-            onCapitalChange={handleCapitalChange}
-            onReservesChange={handleReservesChange}
-            onCurrentAssetsChange={handleCurrentAssetsChange}
-            onCurrentLiabilitiesChange={handleCurrentLiabilitiesChange}
-            onNonCurrentLiabilitiesChange={handleNonCurrentLiabilitiesChange}
-            fontSize={fontSize}
-          />
-        )}
-
-        {activeTab === 'vat' && (
-          <VatReconciliationSection
-            data={data}
-            report={report}
-            onChange={handleVatChange}
-            onOpeningChange={handleVatOpeningChange}
-            fontSize={fontSize}
-          />
-        )}
-
-        {activeTab === 'tax' && (
-          <TaxComputationSection
-            data={data}
-            report={report}
-            onTaxSettingsChange={handleTaxSettingsChange}
-            onFinanceChange={handleFinanceChange}
-            fontSize={fontSize}
-          />
-        )}
-
-        {activeTab === 'report' && (
-          <AuditReportPreview
-            data={data}
-            report={report}
-            onBackToEdit={() => setActiveTab('profile')}
-            onExportExcel={handleExportExcel}
-          />
-        )}
-
-        {/* Step Navigation Buttons at Bottom of Editor (Hidden when in Report or Printing) */}
-        {activeTab !== 'report' && (
-          <div className="mt-8 pt-6 border-t border-slate-300 flex flex-wrap items-center justify-between gap-4 no-print">
-            <div>
-              {prevTab && (
-                <button
-                  onClick={() => setActiveTab(prevTab)}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 font-bold text-sm transition shadow-2xs cursor-pointer"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span>अघिल्लो खण्ड (Previous Section)</span>
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3">
-              {isDataComplete ? (
-                <>
-                  <button
-                    onClick={handleExportExcel}
-                    className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50 text-sm font-bold transition shadow-2xs cursor-pointer"
-                  >
-                    <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                    <span>एक्सेल डाउनलोड (Export Entries to Excel)</span>
-                  </button>
-
-                  {nextTab ? (
-                    <button
-                      onClick={() => setActiveTab(nextTab)}
-                      className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm transition shadow-sm cursor-pointer"
-                    >
-                      <span>अर्को खण्ड (Next Section)</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => setActiveTab('report')}
-                      className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition shadow-md cursor-pointer"
-                    >
-                      <Printer className="w-4 h-4" />
-                      <span>अन्तिम प्रतिवेदन हेर्नुहोस् (View Final Report PDF)</span>
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold">
-                    <span>सबै आवश्यक विवरण भरिएपछि मात्र रिपोर्ट र एक्सेल डाउनलोड खुल्नेछ</span>
-                  </div>
-
-                  {nextTab && (
-                    <button
-                      onClick={() => setActiveTab(nextTab)}
-                      className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm transition shadow-sm cursor-pointer"
-                    >
-                      <span>अर्को खण्ड (Next Section)</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        )}
-      </main>
-
-      {/* Footer */}
-      <footer className="bg-slate-900 text-slate-400 text-xs py-4 px-6 border-t border-slate-800 no-print mt-auto">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-          <div>
-            नेपाल अडिट प्रतिवेदन प्रणाली • <strong>नेपाल चार्टर्ड एकाउन्टेन्ट्स संस्था (ICAN)</strong> र <strong>नेपाल लेखामान (NAS / NAS for MEs)</strong> अनुरुप
-          </div>
-          <div className="flex items-center gap-2 text-slate-500">
-            <span>आयकर ऐन, २०५८</span> • <span>मूल्य अभिवृद्धि कर ऐन, २०५२</span>
-          </div>
-        </div>
-      </footer>
     </div>
+  );
+
+  // 4. Audit workspace
+  return (
+    <WorkspaceShell
+      currentUser={currentUser}
+      onLogout={handleLogout}
+      onOpenDashboard={() => setShowDashboard(true)}
+      onOpenAdmin={() => setShowAdminPage(true)}
+      data={data}
+      report={report}
+      activeTab={activeTab}
+      onSelectTab={openTab}
+      statuses={sectionStatuses}
+      fontSize={fontSize}
+      setFontSize={setFontSize}
+      isDataComplete={isDataComplete}
+      onExportExcel={handleExportExcel}
+      banner={rolloverBanner}
+      menuGroups={[
+        [
+          {
+            icon: <CalendarPlus size={18} />,
+            label: 'Start next fiscal year (अर्को आर्थिक वर्ष)',
+            description: 'Carry closing figures into next year’s openings',
+            onSelect: startNextFiscalYear,
+          },
+        ],
+        [
+          {
+            icon: <Files size={18} />,
+            label: 'Load D2 sample',
+            description: 'N.S. Steel Furniture Center',
+            onSelect: () => loadSample(SAMPLE_D2_NS_STEEL, 'D2'),
+          },
+          {
+            icon: <Files size={18} />,
+            label: 'Load D3 sample',
+            description: 'M/S Sajha Nirman Samagri Suppliers',
+            onSelect: () => loadSample(SAMPLE_D3_SAJHA_NIRMAN, 'D3'),
+          },
+        ],
+        [
+          {
+            icon: <RotateCcw size={18} />,
+            label: 'Clear audit (खाली फारम)',
+            description: 'Delete every entry and start a blank form',
+            onSelect: resetToBlank,
+            danger: true,
+          },
+        ],
+      ]}
+    >
+      {activeTab === 'profile' && (
+        <FirmClientProfile
+          auditor={data.auditor}
+          client={data.client}
+          onAuditorChange={handleAuditorChange}
+          onClientChange={handleClientChange}
+          fontSize={fontSize}
+          auditTemplateType={data.auditTemplateType || 'D2'}
+          onTemplateTypeChange={handleTemplateTypeChange}
+        />
+      )}
+
+      {activeTab === 'trading' && (
+        <TradingCogsSection data={data} report={report} onChange={handleTradingChange} fontSize={fontSize} />
+      )}
+
+      {activeTab === 'daybook' && <DailyTransactionDaybook data={data} onChange={handleDaybookChange} fontSize={fontSize} />}
+
+      {activeTab === 'expenses' && (
+        <ExpensesSection
+          data={data}
+          report={report}
+          onAdminExpensesChange={handleAdminExpensesChange}
+          onOtherIncomeChange={handleOtherIncomeChange}
+          onFinanceChange={handleFinanceChange}
+          fontSize={fontSize}
+        />
+      )}
+
+      {activeTab === 'fixedAssets' && (
+        <FixedAssetsSection data={data} report={report} onChange={handleFixedAssetsChange} fontSize={fontSize} />
+      )}
+
+      {activeTab === 'balanceSheet' && (
+        <BalanceSheetInputs
+          data={data}
+          report={report}
+          onCapitalChange={handleCapitalChange}
+          onReservesChange={handleReservesChange}
+          onCurrentAssetsChange={handleCurrentAssetsChange}
+          onCurrentLiabilitiesChange={handleCurrentLiabilitiesChange}
+          onNonCurrentLiabilitiesChange={handleNonCurrentLiabilitiesChange}
+          fontSize={fontSize}
+        />
+      )}
+
+      {activeTab === 'previousYear' && (
+        <PreviousYearSection data={data} report={report} onChange={handlePreviousYearFiguresChange} fontSize={fontSize} />
+      )}
+
+      {activeTab === 'vat' && (
+        <VatReconciliationSection
+          data={data}
+          report={report}
+          onChange={handleVatChange}
+          onOpeningChange={handleVatOpeningChange}
+          fontSize={fontSize}
+        />
+      )}
+
+      {activeTab === 'tax' && (
+        <TaxComputationSection
+          data={data}
+          report={report}
+          onTaxSettingsChange={handleTaxSettingsChange}
+          onFinanceChange={handleFinanceChange}
+          fontSize={fontSize}
+        />
+      )}
+
+      {activeTab === 'report' && (
+        <AuditReportPreview
+          data={data}
+          report={report}
+          checks={auditChecks}
+          onGoTo={openTab}
+          onBackToEdit={() => setActiveTab('profile')}
+          onExportExcel={handleExportExcel}
+        />
+      )}
+
+      {/* Previous / Next step */}
+      {activeTab !== 'report' && (
+        <nav aria-label="Step navigation" className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[#dfe5df] pt-6 no-print">
+          <div>
+            {prevTab && (
+              <button
+                type="button"
+                onClick={() => openTab(prevTab)}
+                className="flex items-center gap-2 rounded-xl border border-[#d4ddd7] bg-white px-5 py-2.5 text-sm font-semibold text-[#38534a] hover:bg-[#f4f7f5]"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Previous: {stepFor(prevTab).english}</span>
+              </button>
+            )}
+          </div>
+          {nextTab && (
+            <button
+              type="button"
+              onClick={() => openTab(nextTab)}
+              className="flex items-center gap-2 rounded-xl bg-[#287b60] px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#21694f]"
+            >
+              <span>Next: {stepFor(nextTab).english}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </nav>
+      )}
+    </WorkspaceShell>
   );
 }

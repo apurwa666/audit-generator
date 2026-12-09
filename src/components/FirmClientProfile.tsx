@@ -15,6 +15,7 @@ import { NepalAddressSelector } from './NepalAddressSelector';
 import { NepaliDateInput } from './NepaliDateInput';
 import { PanInput } from './PanInput';
 import { FiscalYearInput, fiscalYearFromStart, fiscalYearStart } from './FiscalYearInput';
+import { uiScale } from '../utils/uiScale';
 
 export const COMPANY_TYPE_OPTIONS = [
   {
@@ -111,19 +112,8 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
     onClientChange({ ...client, [field]: value });
   };
 
-  const labelSize =
-    fontSize === 'xlarge'
-      ? 'text-lg font-bold'
-      : fontSize === 'large'
-      ? 'text-base font-bold'
-      : 'text-sm font-bold';
+  const { labelSize, inputSize } = uiScale(fontSize);
 
-  const inputSize =
-    fontSize === 'xlarge'
-      ? 'text-lg px-4.5 py-3.5'
-      : fontSize === 'large'
-      ? 'text-base px-4 py-3'
-      : 'text-sm sm:text-base px-3.5 py-2.5';
 
   const selectFormat = (format: 'D2' | 'D3') => {
     if (onTemplateTypeChange) {
@@ -327,10 +317,10 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-7">
             {/* Firm Name - Full Width (1 Field) */}
             <div className="md:col-span-2">
-              <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+              <label htmlFor="fcp-auditor-firmName" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
                 लेखापरीक्षक फर्मको नाम (Auditor / Firm Name) {isD3 ? <span className="text-rose-600">*</span> : <span className="text-slate-500 text-xs font-normal">(ऐच्छिक)</span>}
               </label>
-              <input
+              <input id="fcp-auditor-firmName"
                 type="text"
                 value={auditor.firmName}
                 onChange={(e) => updateAuditor('firmName', e.target.value)}
@@ -341,10 +331,10 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
 
             {/* Registered Auditor Name - Field 1 */}
             <div>
-              <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+              <label htmlFor="fcp-auditor-auditorName" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
                 लेखापरीक्षकको नाम (Auditor's Full Name) {isD3 ? <span className="text-rose-600">*</span> : <span className="text-slate-500 text-xs font-normal">(ऐच्छिक)</span>}
               </label>
-              <input
+              <input id="fcp-auditor-auditorName"
                 type="text"
                 value={auditor.auditorName}
                 onChange={(e) => updateAuditor('auditorName', e.target.value)}
@@ -355,10 +345,10 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
 
             {/* ICAN Regd No - Field 2 */}
             <div>
-              <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+              <label htmlFor="fcp-auditor-icanRegdNo" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
                 आईक्यान दर्ता नम्बर (ICAN Regd. No.) {isD3 ? <span className="text-rose-600">*</span> : <span className="text-slate-500 text-xs font-normal">(ऐच्छिक)</span>}
               </label>
-              <input
+              <input id="fcp-auditor-icanRegdNo"
                 type="text"
                 value={auditor.icanRegdNo}
                 onChange={(e) => updateAuditor('icanRegdNo', e.target.value)}
@@ -369,10 +359,10 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
 
             {/* COP No - Field 1 */}
             <div>
-              <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+              <label htmlFor="fcp-auditor-copNo" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
                 व्यवसायको प्रमाणपत्र (COP No. - Certificate of Practice) {isD3 ? <span className="text-rose-600">*</span> : <span className="text-slate-500 text-xs font-normal">(ऐच्छिक)</span>}
               </label>
-              <input
+              <input id="fcp-auditor-copNo"
                 type="text"
                 value={auditor.copNo}
                 onChange={(e) => updateAuditor('copNo', e.target.value)}
@@ -383,10 +373,10 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
 
             {/* Membership Class - Field 2 */}
             <div>
-              <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+              <label htmlFor="fcp-auditor-membershipClass" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
                 लेखापरीक्षक श्रेणी (Auditor Class)
               </label>
-              <select
+              <select id="fcp-auditor-membershipClass"
                 value={auditor.membershipClass}
                 onChange={(e) => updateAuditor('membershipClass', e.target.value as any)}
                 className={`w-full bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
@@ -416,10 +406,10 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
 
             {/* UDIN Number - Field 2 */}
             <div className="bg-amber-50/80 p-4 rounded-xl border border-amber-200">
-              <label className={`block text-amber-950 mb-1.5 font-bold ${labelSize}`}>
+              <label htmlFor="fcp-auditor-udinNumber" className={`block text-amber-950 mb-1.5 font-bold ${labelSize}`}>
                 युडिन नम्बर (UDIN Number) {isD3 ? <span className="text-amber-800 text-xs font-semibold">(ICAN Mandated)</span> : <span className="text-amber-800 text-xs font-normal">(ऐच्छिक)</span>}
               </label>
-              <input
+              <input id="fcp-auditor-udinNumber"
                 type="text"
                 value={auditor.udinNumber}
                 onChange={(e) => updateAuditor('udinNumber', e.target.value)}
@@ -445,10 +435,10 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
             </div>
 
             <div>
-              <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+              <label htmlFor="fcp-auditor-reportPlace" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
                 लेखापरीक्षण भएको स्थान (Place of Audit)
               </label>
-              <input
+              <input id="fcp-auditor-reportPlace"
                 type="text"
                 value={auditor.reportPlace}
                 onChange={(e) => updateAuditor('reportPlace', e.target.value)}
@@ -491,10 +481,10 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-7">
           {/* Entity Name - Full Width (1 Field) */}
           <div className="md:col-span-2">
-            <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+            <label htmlFor="fcp-client-entityName" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
               फर्म वा संस्थाको नाम (Firm / Enterprise Name) *
             </label>
-            <input
+            <input id="fcp-client-entityName"
               type="text"
               value={client.entityName}
               onChange={(e) => updateClient('entityName', e.target.value)}
@@ -505,10 +495,10 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
 
           {/* Proprietor Name - Field 1 */}
           <div>
-            <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+            <label htmlFor="fcp-client-proprietorName" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
               प्रोप्राइटर / सञ्चालकको नाम (Proprietor's Name) *
             </label>
-            <input
+            <input id="fcp-client-proprietorName"
               type="text"
               value={client.proprietorName}
               onChange={(e) => updateClient('proprietorName', e.target.value)}
@@ -519,7 +509,7 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
 
           {/* Business Type - Field 2 */}
           <div>
-            <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+            <label htmlFor="fcp-selectedCompanyOption-label" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
               व्यवसाय / कम्पनीको प्रकार (Company Structure / Category)
             </label>
             {(() => {
@@ -535,7 +525,7 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
 
               return (
                 <div>
-                  <select
+                  <select id="fcp-selectedCompanyOption-label"
                     value={selectedCompanyOption.label}
                     onChange={(e) => updateClient('businessType', e.target.value)}
                     className={`w-full bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-semibold focus:bg-white focus:ring-2 focus:ring-indigo-500 shadow-2xs ${inputSize}`}
@@ -609,10 +599,10 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
 
           {/* Registration No - Field 2 */}
           <div>
-            <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+            <label htmlFor="fcp-client-regdNo" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
               फर्म दर्ता नम्बर (Firm Regd. No.)
             </label>
-            <input
+            <input id="fcp-client-regdNo"
               type="text"
               value={client.regdNo}
               onChange={(e) => updateClient('regdNo', e.target.value)}
@@ -700,10 +690,10 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
 
           {/* Accounting Standards - Full Width (1 Field) */}
           <div className="md:col-span-2">
-            <label className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
+            <label htmlFor="fcp-client-accountingStandard" className={`block text-slate-800 mb-2 sm:mb-2.5 ${labelSize}`}>
               लागू लेखा मापदण्ड (Applicable Financial Reporting Framework)
             </label>
-            <select
+            <select id="fcp-client-accountingStandard"
               value={client.accountingStandard}
               onChange={(e) => updateClient('accountingStandard', e.target.value as any)}
               className={`w-full bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-medium focus:bg-white focus:ring-2 focus:ring-indigo-500 shadow-2xs ${inputSize}`}

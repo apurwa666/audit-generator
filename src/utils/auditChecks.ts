@@ -1,0 +1,265 @@
+import { AuditData, AuditTab, CalculatedReport } from '../types/audit';
+import { calculateAllDaybookMonths, isDaybookEntryFilled } from './daybookCalculations';
+import { formatNPR, getSuggestedVatOpening } from './auditCalculations';
+
+/**
+ * Cross-checks between figures that should agree. They catch data-entry mistakes before a
+ * report goes to a client; none of them blocks the report.
+ */
+
+export type AuditCheckSeverity = 'error' | 'warning';
+
+export interface AuditCheck {
+  id: string;
+  ok: boolean;
+  severity: AuditCheckSeverity;
+  title: string;
+  /** What is wrong and by how much; also shown when the check passes. */
+  detail: string;
+  /** Section where the figures are entered, for a "go to" link. */
+  tab: AuditTab;
+}
+
+/** Differences under one rupee are rounding. */
+const TOLERANCE = 1;
+const differs = (a: number, b: number) => Math.abs((a || 0) - (b || 0)) >= TOLERANCE;
+const rs = (n: number) => `रु. ${formatNPR(n)}`;
+
+export function runAuditChecks(data: AuditData, report: CalculatedReport): AuditCheck[] {
+  const checks: AuditCheck[] = [];
+  const add = (check: AuditCheck) => checks.push(check);
+
+  // 1. Balance sheet, current year
+  add({
+    id: 'bs-current',
+    ok: report.isBalancedCurrent,
+    severity: 'error',
+    title: 'वासलात मिलेको (Balance sheet balances)',
+    detail: report.isBalancedCurrent
+      ? `Capital & liabilities equal assets: ${rs(report.totalAssetsCurrent)}.`
+      : `Capital & liabilities ${rs(report.totalLiabilitiesAndEquityCurrent)} vs assets ${rs(
+          report.totalAssetsCurrent
+        )}: difference ${rs(report.balanceDifferenceCurrent)}.`,
+    tab: 'balanceSheet',
+  });
+
+  // 2. Balance sheet, previous-year comparatives (only once comparatives exist)
+  const hasComparatives = report.totalAssetsPrevious !== 0 || report.totalLiabilitiesAndEquityPrevious !== 0;
+  if (hasComparatives) {
+    add({
+      id: 'bs-previous',
+      ok: report.isBalancedPrevious,
+      severity: 'warning',
+      title: 'अघिल्लो वर्षको वासलात मिलेको (Previous-year comparatives balance)',
+      detail: report.isBalancedPrevious
+        ? `Previous-year column balances at ${rs(report.totalAssetsPrevious)}.`
+        : `Previous-year capital & liabilities ${rs(report.totalLiabilitiesAndEquityPrevious)} vs assets ${rs(
+            report.totalAssetsPrevious
+          )}: difference ${rs(report.balanceDifferencePrevious)}. Check the previous-year figures, including depreciation, tax provision and drawings.`,
+      tab: 'previousYear',
+    });
+  }
+
+  // 3–4. VAT reconciliation vs trading account (when the trading figures are typed separately)
+  const vatSales = (report.totalTaxableSalesVatRec || 0) + (report.totalDiscountedSalesVatRec || 0);
+  const vatPurchases = (report.totalTaxablePurchaseVatRec || 0) + (report.totalDiscountedPurchaseVatRec || 0);
+  if (!data.trading.useVatRegisterTotals && vatSales > 0) {
+    const sales = data.trading.sales || 0;
+    add({
+      id: 'vat-sales-vs-trading',
+      ok: !differs(sales, vatSales),
+      severity: 'warning',
+      title: 'बिक्री: भ्याट तालिका र ट्रेडिङ खाता (Sales: VAT Rec vs trading account)',
+      detail: !differs(sales, vatSales)
+        ? `Both show ${rs(sales)}.`
+        : `Trading account ${rs(sales)} vs VAT Rec ${rs(vatSales)}: difference ${rs(Math.abs(sales - vatSales))}.`,
+      tab: 'trading',
+    });
+  }
+  if (!data.trading.useVatRegisterTotals && vatPurchases > 0) {
+    const purchases = data.trading.purchases || 0;
+    add({
+      id: 'vat-purchases-vs-trading',
+      ok: !differs(purchases, vatPurchases),
+      severity: 'warning',
+      title: 'खरिद: भ्याट तालिका र ट्रेडिङ खाता (Purchases: VAT Rec vs trading account)',
+      detail: !differs(purchases, vatPurchases)
+        ? `Both show ${rs(purchases)}.`
+        : `Trading account ${rs(purchases)} vs VAT Rec ${rs(vatPurchases)}: difference ${rs(
+            Math.abs(purchases - vatPurchases)
+          )}.`,
+      tab: 'trading',
+    });
+  }
+
+  // 5. VAT position on the balance sheet vs what the VAT Rec leaves unpaid / receivable
+  const hasVatActivity = vatSales > 0 || vatPurchases > 0;
+  if (hasVatActivity && !data.currentAssets.useVatRegisterReceivable) {
+    const net = report.netVatPayableOrReceivableVatRec; // + payable, − receivable
+    const vatReceivableOnBs = data.currentAssets.vatReceivable || 0;
+    let ok = true;
+    let detail = 'VAT paid matches the VAT payable, and nothing is left on the balance sheet.';
+    if (net >= TOLERANCE) {
+      ok = false;
+      detail = `VAT Rec leaves ${rs(net)} payable after payments, but the balance sheet has no VAT payable. Record the payment or tick "Sync from VAT Table".`;
+    } else if (net <= -TOLERANCE) {
+      ok = !differs(vatReceivableOnBs, -net);
+      detail = ok
+        ? `VAT receivable ${rs(-net)} agrees with the VAT Rec.`
+        : `VAT Rec leaves ${rs(-net)} receivable, but the balance sheet shows ${rs(vatReceivableOnBs)}.`;
+    } else if (vatReceivableOnBs >= TOLERANCE) {
+      ok = false;
+      detail = `VAT Rec is fully settled, but the balance sheet shows VAT receivable of ${rs(vatReceivableOnBs)}.`;
+    }
+    add({
+      id: 'vat-vs-balance-sheet',
+      ok,
+      severity: 'warning',
+      title: 'भ्याट भुक्तानी र वासलात (VAT paid vs payable on the balance sheet)',
+      detail,
+      tab: 'vat',
+    });
+  }
+
+  // 6. Previous year's Ashadh VAT balance confirmed
+  const suggestedVatOpening = getSuggestedVatOpening(data);
+  if (suggestedVatOpening !== 0) {
+    const status = data.vatOpeningBalance?.status ?? 'pending';
+    add({
+      id: 'vat-opening-confirmed',
+      ok: status !== 'pending',
+      severity: 'warning',
+      title: 'अघिल्लो वर्षको असार मसान्तको भ्याट बाँकी (Previous Ashadh VAT balance reviewed)',
+      detail:
+        status === 'pending'
+          ? `${rs(suggestedVatOpening)} is waiting to be confirmed or denied, so Shrawan starts from zero.`
+          : status === 'confirmed'
+          ? `${rs(suggestedVatOpening)} confirmed and carried into Shrawan.`
+          : 'Denied: Shrawan starts from zero.',
+      tab: 'vat',
+    });
+  }
+
+  // 7. Opening stock = last year's closing stock
+  const prevClosingStock = data.trading.previousYearClosingStock || 0;
+  if (prevClosingStock !== 0) {
+    const openingStock = data.trading.openingStock || 0;
+    add({
+      id: 'opening-stock',
+      ok: !differs(openingStock, prevClosingStock),
+      severity: 'warning',
+      title: 'सुरु मौज्दात = गत वर्षको अन्तिम मौज्दात (Opening stock = last year closing stock)',
+      detail: !differs(openingStock, prevClosingStock)
+        ? `Both are ${rs(openingStock)}.`
+        : `Opening stock ${rs(openingStock)} vs last year's closing stock ${rs(prevClosingStock)}.`,
+      tab: 'trading',
+    });
+  }
+
+  // 8. Opening capital = last year's closing proprietor's fund
+  if (report.totalProprietorFundPrevious !== 0) {
+    const openingCapital = data.capital.openingCapital || 0;
+    add({
+      id: 'opening-capital',
+      ok: !differs(openingCapital, report.totalProprietorFundPrevious),
+      severity: 'warning',
+      title: 'सुरुको पूँजी = गत वर्षको अन्तिम पूँजी (Opening capital = last year closing capital)',
+      detail: !differs(openingCapital, report.totalProprietorFundPrevious)
+        ? `Both are ${rs(openingCapital)}.`
+        : `Opening capital ${rs(openingCapital)} vs last year's closing capital ${rs(report.totalProprietorFundPrevious)}.`,
+      tab: 'balanceSheet',
+    });
+  }
+
+  // 9. Opening surplus = last year's closing reserves
+  if (hasComparatives) {
+    const openingSurplus = data.reserves.openingSurplus || 0;
+    const prevClosingReserves = report.closingReservesAndSurplusPrevious;
+    add({
+      id: 'opening-surplus',
+      ok: !differs(openingSurplus, prevClosingReserves),
+      severity: 'warning',
+      title: 'सुरुको सञ्चित नाफा = गत वर्षको अन्तिम जगेडा (Opening surplus = last year closing reserves)',
+      detail: !differs(openingSurplus, prevClosingReserves)
+        ? `Both are ${rs(openingSurplus)}.`
+        : `Opening surplus ${rs(openingSurplus)} vs last year's closing reserves ${rs(prevClosingReserves)}.`,
+      tab: 'balanceSheet',
+    });
+  }
+
+  // 10. Each fixed asset's opening WDV = last year's net block
+  const assetsWithComparatives = data.fixedAssets.filter((a) => (a.previousYearNetValue || 0) !== 0);
+  if (assetsWithComparatives.length > 0) {
+    const mismatched = assetsWithComparatives.filter((a) => differs(a.openingBalance, a.previousYearNetValue));
+    add({
+      id: 'fixed-asset-opening',
+      ok: mismatched.length === 0,
+      severity: 'warning',
+      title: 'स्थिर सम्पत्तिको सुरु मूल्य = गत वर्षको खुद मूल्य (Opening WDV = last year net block)',
+      detail:
+        mismatched.length === 0
+          ? 'Every asset opens at last year’s net block.'
+          : mismatched
+              .map((a) => `${a.name}: opening ${rs(a.openingBalance)} vs last year ${rs(a.previousYearNetValue)}`)
+              .join('; '),
+      tab: 'fixedAssets',
+    });
+  }
+
+  // 11–12. Daybook vs balance-sheet cash
+  const daybookHasEntries =
+    data.daybook?.months?.length === 12 && data.daybook.months.some((m) => m.entries.some(isDaybookEntryFilled));
+  if (daybookHasEntries && data.daybook) {
+    const { fiscalYearTotals } = calculateAllDaybookMonths(data.daybook);
+    const daybookClosing = fiscalYearTotals.finalClosingTotal;
+    const cashOnBs = data.currentAssets.cashAndBank || 0;
+    add({
+      id: 'daybook-closing-cash',
+      ok: !differs(daybookClosing, cashOnBs),
+      severity: 'warning',
+      title: 'दैनिक खाताको अन्तिम बाँकी = वासलातको नगद तथा बैंक (Daybook closing = balance-sheet cash & bank)',
+      detail: !differs(daybookClosing, cashOnBs)
+        ? `Both are ${rs(cashOnBs)}.`
+        : `Daybook closes at ${rs(daybookClosing)} (bank ${rs(fiscalYearTotals.finalClosingBank)}, cash ${rs(
+            fiscalYearTotals.finalClosingCash
+          )}) vs ${rs(cashOnBs)} on the balance sheet.`,
+      tab: 'daybook',
+    });
+
+    const prevCash = data.currentAssets.previousYearCashAndBank || 0;
+    if (prevCash !== 0) {
+      const daybookOpening = fiscalYearTotals.initialOpeningTotal;
+      add({
+        id: 'daybook-opening-cash',
+        ok: !differs(daybookOpening, prevCash),
+        severity: 'warning',
+        title: 'दैनिक खाताको सुरु बाँकी = गत वर्षको नगद तथा बैंक (Daybook opening = last year cash & bank)',
+        detail: !differs(daybookOpening, prevCash)
+          ? `Both are ${rs(prevCash)}.`
+          : `Daybook opens at ${rs(daybookOpening)} vs last year's cash & bank ${rs(prevCash)}.`,
+        tab: 'daybook',
+      });
+    }
+  }
+
+  // 13. Cost of goods sold can't be negative
+  if (report.cogsCurrent < 0) {
+    add({
+      id: 'negative-cogs',
+      ok: false,
+      severity: 'error',
+      title: 'बिक्री लागत ऋणात्मक (Cost of goods sold is negative)',
+      detail: `Closing stock is more than opening stock + purchases + direct costs by ${rs(-report.cogsCurrent)}.`,
+      tab: 'trading',
+    });
+  }
+
+  return checks;
+}
+
+/** Failing checks, errors first. */
+export function failedChecks(checks: AuditCheck[]): AuditCheck[] {
+  return checks
+    .filter((c) => !c.ok)
+    .sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
+}

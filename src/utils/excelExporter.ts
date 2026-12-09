@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import { AuditData, CalculatedReport, DaybookEntry, DaybookMonthData } from '../types/audit';
 import { calculateAllDaybookMonths, calculateDaybook, getDefaultDaybookData, isDaybookEntryFilled } from './daybookCalculations';
-import { calculateFixedAssetAmounts, calculateVatRunningPayable, getConfirmedVatOpening, getFixedAssetAdditions } from './auditCalculations';
+import { calculateFixedAssetAmounts, calculateVatRunningPayable, getConfirmedVatOpening, getFixedAssetAdditions, getSalesVat, getPurchaseVat } from './auditCalculations';
 import { formatBsDateLong } from './nepaliDate';
 
 export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
@@ -131,7 +131,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     [''],
     ['C. CASH FLOW FROM FINANCING ACTIVITIES (वित्तीय क्रियाकलापबाट नगद प्रवाह)'],
     ['Proprietor Fresh Capital Injected', data.capital.additionalInvestment, data.capital.previousYearAdditional],
-    ['Less: Proprietor Withdrawals / Drawings', -data.capital.withdrawalsDrawings, 0],
+    ['Less: Proprietor Withdrawals / Drawings', -data.capital.withdrawalsDrawings, -(data.previousYear?.drawings || 0)],
     ['Change in Bank Loans & Borrowings', (data.nonCurrentLiabilities.longTermBankLoans - data.nonCurrentLiabilities.previousYearLongTermBankLoans) + (data.currentLiabilities.bankOverdraft - data.currentLiabilities.previousYearBankOverdraft), 0],
     ['Net Cash Flow from Financing Activities (C)', report.cashFlow.cashFromFinancing, data.capital.previousYearAdditional],
     [''],
@@ -153,13 +153,15 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['Beginning Balance (श्रावण १ गतेको मौज्दात)', data.capital.openingCapital, data.reserves.openingSurplus, data.capital.openingCapital + data.reserves.openingSurplus],
     ['Add: Fresh Capital Introduced (थप पूँजी)', data.capital.additionalInvestment, 0, data.capital.additionalInvestment],
     ['Add: Net Profit After Tax for the Year', 0, report.netProfitAfterTaxCurrent, report.netProfitAfterTaxCurrent],
-    ['Less: Proprietor Withdrawals / Drawings', -data.capital.withdrawalsDrawings, 0, -data.capital.withdrawalsDrawings],
-    ['Ending Equity Balance (असार मसान्तको मौज्दात)', data.capital.openingCapital + data.capital.additionalInvestment - data.capital.withdrawalsDrawings, data.reserves.openingSurplus + report.netProfitAfterTaxCurrent, report.totalEquityCurrent],
+    ['Less: Proprietor Withdrawals / Drawings', 0, -data.capital.withdrawalsDrawings, -data.capital.withdrawalsDrawings],
+    ['Ending Equity Balance (असार मसान्तको मौज्दात)', report.totalProprietorFundCurrent, report.closingReservesAndSurplusCurrent, report.totalEquityCurrent],
     [''],
     ['F.Y. ' + data.client.previousFiscalYear + ' Comparative Year:'],
     ['Beginning Balance', data.capital.previousYearCapital, data.reserves.previousYearOpeningSurplus, data.capital.previousYearCapital + data.reserves.previousYearOpeningSurplus],
+    ['Add: Fresh Capital Introduced', data.capital.previousYearAdditional || 0, 0, data.capital.previousYearAdditional || 0],
     ['Net Profit for Previous Year', 0, report.netProfitAfterTaxPrevious, report.netProfitAfterTaxPrevious],
-    ['Ending Equity Balance', data.capital.previousYearCapital, data.reserves.previousYearOpeningSurplus + report.netProfitAfterTaxPrevious, report.totalEquityPrevious]
+    ['Less: Proprietor Drawings', 0, -(data.previousYear?.drawings || 0), -(data.previousYear?.drawings || 0)],
+    ['Ending Equity Balance', report.totalProprietorFundPrevious, report.closingReservesAndSurplusPrevious, report.totalEquityPrevious]
   ];
   const wsEquity = XLSX.utils.aoa_to_sheet(equityRows);
   XLSX.utils.book_append_sheet(wb, wsEquity, 'Equity (पूँजी परिवर्तन)');
@@ -255,6 +257,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['SCHEDULE 2: RESERVES & SURPLUS (जगेडा तथा कोष)'],
     ['Opening Surplus', data.reserves.openingSurplus, data.reserves.previousYearOpeningSurplus],
     ['Add: Current Year Net Profit After Tax', report.netProfitAfterTaxCurrent, report.netProfitAfterTaxPrevious],
+    ['Less: Proprietor Drawings', -(data.capital.withdrawalsDrawings || 0), -(data.previousYear?.drawings || 0)],
     ['Total Reserves & Surplus', report.closingReservesAndSurplusCurrent, report.closingReservesAndSurplusPrevious],
     [''],
     ['SCHEDULE 3: LONG TERM LIABILITIES (दीर्घकालीन ऋण दायित्व)'],
@@ -348,11 +351,11 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     vatRows.push([
       `${m.monthName} (${m.nepaliMonth || ''})`,
       m.taxableSales as any,
-      m.salesVat as any,
+      getSalesVat(m) as any,
       discSales as any,
       (m.thapGhatSalesVat || 0) as any,
       m.taxablePurchase as any,
-      m.purchaseVat as any,
+      getPurchaseVat(m) as any,
       discPur as any,
       (m.thapGhatPurchaseVat || 0) as any,
       payVal as any,

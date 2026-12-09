@@ -38,9 +38,9 @@ export const DaybookLedgerTable: React.FC<DaybookLedgerTableProps> = ({
   const rows = month.entries.filter((e, i) => i > 0 && isDaybookEntryFilled(e));
   const opening = month.entries[0];
 
-  const cell = isPrint ? 'py-1 px-1.5 border border-slate-800' : 'py-2.5 px-3 border-b border-slate-200';
+  const cell = isPrint ? 'py-1 px-1.5 border border-[#22463a]' : 'py-2.5 px-3 border-b border-slate-200';
   const head = isPrint
-    ? 'py-1.5 px-1.5 border border-slate-800 bg-slate-100 font-bold'
+    ? 'py-1.5 px-1.5 border border-[#22463a] bg-slate-100 font-bold'
     : 'py-2.5 px-3 bg-[#0e3b60] text-white font-bold border-b border-[#0b3152]';
   const num = 'text-right font-mono whitespace-nowrap';
 
@@ -126,8 +126,9 @@ export const DaybookLedgerTable: React.FC<DaybookLedgerTableProps> = ({
                         onClick={() => onEdit(r)}
                         className="p-1.5 rounded-md text-sky-700 hover:bg-sky-100 cursor-pointer"
                         title="सम्पादन गर्नुहोस् (Edit)"
+                        aria-label={`Edit entry ${r.particulars || r.voucherNo || r.date || ''}`.trim()}
                       >
-                        <Pencil className="w-4 h-4" />
+                        <Pencil className="w-4 h-4" aria-hidden="true" />
                       </button>
                     )}
                     {onDelete && (
@@ -136,8 +137,9 @@ export const DaybookLedgerTable: React.FC<DaybookLedgerTableProps> = ({
                         onClick={() => onDelete(r)}
                         className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                         title="मेटाउनुहोस् (Delete)"
+                        aria-label={`Delete entry ${r.particulars || r.voucherNo || r.date || ''}`.trim()}
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     )}
                   </div>

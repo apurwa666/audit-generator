@@ -2,6 +2,8 @@ import React from 'react';
 import { AuditData, CalculatedReport, FixedAssetItem } from '../types/audit';
 import { calculateFixedAssetAmounts, formatNPR, getFixedAssetAdditions } from '../utils/auditCalculations';
 import { Layers, Plus, Trash2, CheckCircle2, Info } from 'lucide-react';
+import { NumberInput } from './NumberInput';
+import { uiScale } from '../utils/uiScale';
 
 interface FixedAssetsSectionProps {
   data: AuditData;
@@ -93,19 +95,8 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
     onChange(assets.filter((a) => a.id !== id));
   };
 
-  const labelSize =
-    fontSize === 'xlarge'
-      ? 'text-base font-bold'
-      : fontSize === 'large'
-      ? 'text-sm font-semibold'
-      : 'text-xs font-semibold';
+  const { labelSize, inputSize } = uiScale(fontSize, 'table');
 
-  const inputSize =
-    fontSize === 'xlarge'
-      ? 'text-lg p-2'
-      : fontSize === 'large'
-      ? 'text-base p-1.5'
-      : 'text-sm p-1';
 
   return (
     <div className="space-y-6">
@@ -234,10 +225,9 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
 
                     {/* Opening Balance */}
                     <td className="py-2.5 px-3 text-right">
-                      <input
-                        type="number"
-                        value={asset.openingBalance || ''}
-                        onChange={(e) => updateAsset(asset.id, 'openingBalance', parseFloat(e.target.value) || 0)}
+                      <NumberInput
+                        value={asset.openingBalance}
+                        onValueChange={(v) => updateAsset(asset.id, 'openingBalance', v)}
                         placeholder="0.00"
                         className={`w-full text-right bg-slate-50 border border-slate-300 focus:bg-white focus:border-emerald-500 rounded font-mono font-semibold text-slate-900 ${inputSize}`}
                       />
@@ -245,10 +235,9 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
 
                     {/* Additions */}
                     <td className="py-2.5 px-3 text-right">
-                      <input
-                        type="number"
+                      <NumberInput
                         value={asset.totalAdditions || (asset.additionsFirstHalf + asset.additionsSecondHalf + asset.additionsThirdHalf) || ''}
-                        onChange={(e) => updateAsset(asset.id, 'totalAdditions', parseFloat(e.target.value) || 0)}
+                        onValueChange={(v) => updateAsset(asset.id, 'totalAdditions', v)}
                         placeholder="0.00"
                         className={`w-full text-right bg-slate-50 border border-slate-300 focus:bg-white focus:border-emerald-500 rounded font-mono text-slate-800 ${inputSize}`}
                       />
@@ -256,10 +245,9 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
 
                     {/* Disposals */}
                     <td className="py-2.5 px-3 text-right">
-                      <input
-                        type="number"
-                        value={asset.disposalsDuringYear || ''}
-                        onChange={(e) => updateAsset(asset.id, 'disposalsDuringYear', parseFloat(e.target.value) || 0)}
+                      <NumberInput
+                        value={asset.disposalsDuringYear}
+                        onValueChange={(v) => updateAsset(asset.id, 'disposalsDuringYear', v)}
                         placeholder="0.00"
                         className={`w-full text-right bg-slate-50 border border-slate-300 focus:bg-white focus:border-emerald-500 rounded font-mono text-slate-800 ${inputSize}`}
                       />
@@ -290,9 +278,11 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
                       <button
                         onClick={() => removeAsset(asset.id)}
                         className="p-1 text-slate-400 hover:text-rose-600 transition"
+                        type="button"
                         title="Remove Asset"
+                        aria-label={`Remove asset ${asset.name || ''}`.trim()}
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </td>
                   </tr>
@@ -338,7 +328,7 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
         </div>
 
         {/* Footer Summary Notice */}
-        <div className="bg-slate-900 text-white p-4 flex flex-wrap items-center justify-between gap-3 text-xs md:text-sm">
+        <div className="bg-[#18352d] text-white p-4 flex flex-wrap items-center justify-between gap-3 text-xs md:text-sm">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
             <span>

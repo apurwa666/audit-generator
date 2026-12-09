@@ -2,6 +2,8 @@ import React from 'react';
 import { AuditData, CalculatedReport } from '../types/audit';
 import { formatNPR } from '../utils/auditCalculations';
 import { ShoppingCart, CheckCircle2, TrendingUp, Sparkles, RefreshCw, Lock } from 'lucide-react';
+import { NumberInput } from './NumberInput';
+import { uiScale } from '../utils/uiScale';
 
 interface TradingCogsSectionProps {
   data: AuditData;
@@ -25,19 +27,8 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
     });
   };
 
-  const labelSize =
-    fontSize === 'xlarge'
-      ? 'text-lg font-bold'
-      : fontSize === 'large'
-      ? 'text-base font-bold'
-      : 'text-sm font-bold';
+  const { labelSize, inputSize } = uiScale(fontSize);
 
-  const inputSize =
-    fontSize === 'xlarge'
-      ? 'text-lg py-3.5 px-4'
-      : fontSize === 'large'
-      ? 'text-base py-3 px-3.5'
-      : 'text-sm sm:text-base py-2.5 px-3.5';
 
   return (
     <div className="space-y-8 sm:space-y-10">
@@ -113,10 +104,9 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                 </div>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
-                  <input
-                    type="number"
+                  <NumberInput
                     value={trading.useVatRegisterTotals ? report.totalTaxableSalesVatRec : (trading.sales || '')}
-                    onChange={(e) => updateField('sales', parseFloat(e.target.value) || 0)}
+                    onValueChange={(v) => updateField('sales', v)}
                     disabled={trading.useVatRegisterTotals}
                     readOnly={trading.useVatRegisterTotals}
                     placeholder="0.00"
@@ -133,15 +123,14 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className={`block text-slate-700 mb-1.5 ${labelSize}`}>
+                <label htmlFor="tcs-trading-previousYearSales" className={`block text-slate-700 mb-1.5 ${labelSize}`}>
                   Previous Year Sales (अघिल्लो वर्षको बिक्री - F.Y. {data.client.previousFiscalYear})
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
-                  <input
-                    type="number"
-                    value={trading.previousYearSales || ''}
-                    onChange={(e) => updateField('previousYearSales', parseFloat(e.target.value) || 0)}
+                  <NumberInput id="tcs-trading-previousYearSales"
+                    value={trading.previousYearSales}
+                    onValueChange={(v) => updateField('previousYearSales', v)}
                     placeholder="0.00"
                     className={`w-full pl-10 pr-4 bg-white border border-slate-300 rounded-xl font-mono text-slate-800 focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
                   />
@@ -159,15 +148,14 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className={`block text-slate-800 mb-1.5 ${labelSize}`}>
+                <label htmlFor="tcs-trading-openingStock" className={`block text-slate-800 mb-1.5 ${labelSize}`}>
                   Current Year Opening Stock (चालु वर्षको सुरु मौज्दात) *
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
-                  <input
-                    type="number"
-                    value={trading.openingStock || ''}
-                    onChange={(e) => updateField('openingStock', parseFloat(e.target.value) || 0)}
+                  <NumberInput id="tcs-trading-openingStock"
+                    value={trading.openingStock}
+                    onValueChange={(v) => updateField('openingStock', v)}
                     placeholder="0.00"
                     className={`w-full pl-10 pr-4 bg-white border border-slate-300 rounded-xl font-mono font-bold text-slate-900 focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
                   />
@@ -175,15 +163,14 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className={`block text-slate-700 mb-1.5 ${labelSize}`}>
+                <label htmlFor="tcs-trading-previousYearOpeningStock" className={`block text-slate-700 mb-1.5 ${labelSize}`}>
                   Previous Year Opening Stock (अघिल्लो वर्षको सुरु मौज्दात)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
-                  <input
-                    type="number"
-                    value={trading.previousYearOpeningStock || ''}
-                    onChange={(e) => updateField('previousYearOpeningStock', parseFloat(e.target.value) || 0)}
+                  <NumberInput id="tcs-trading-previousYearOpeningStock"
+                    value={trading.previousYearOpeningStock}
+                    onValueChange={(v) => updateField('previousYearOpeningStock', v)}
                     placeholder="0.00"
                     className={`w-full pl-10 pr-4 bg-white border border-slate-300 rounded-xl font-mono text-slate-800 focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
                   />
@@ -218,10 +205,9 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                 </div>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
-                  <input
-                    type="number"
+                  <NumberInput
                     value={trading.useVatRegisterTotals ? report.totalTaxablePurchaseVatRec : (trading.purchases || '')}
-                    onChange={(e) => updateField('purchases', parseFloat(e.target.value) || 0)}
+                    onValueChange={(v) => updateField('purchases', v)}
                     disabled={trading.useVatRegisterTotals}
                     readOnly={trading.useVatRegisterTotals}
                     placeholder="0.00"
@@ -238,15 +224,14 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className={`block text-slate-700 mb-1.5 ${labelSize}`}>
+                <label htmlFor="tcs-trading-previousYearPurchases" className={`block text-slate-700 mb-1.5 ${labelSize}`}>
                   Previous Year Purchases (अघिल्लो वर्षको खरिद)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
-                  <input
-                    type="number"
-                    value={trading.previousYearPurchases || ''}
-                    onChange={(e) => updateField('previousYearPurchases', parseFloat(e.target.value) || 0)}
+                  <NumberInput id="tcs-trading-previousYearPurchases"
+                    value={trading.previousYearPurchases}
+                    onValueChange={(v) => updateField('previousYearPurchases', v)}
                     placeholder="0.00"
                     className={`w-full pl-10 pr-4 bg-white border border-slate-300 rounded-xl font-mono text-slate-800 focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
                   />
@@ -264,15 +249,14 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className={`block text-slate-800 mb-1.5 ${labelSize}`}>
+                <label htmlFor="tcs-trading-localTransportation" className={`block text-slate-800 mb-1.5 ${labelSize}`}>
                   Local Transportation / Freight (स्थानीय ढुवानी खर्च)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
-                  <input
-                    type="number"
-                    value={trading.localTransportation || ''}
-                    onChange={(e) => updateField('localTransportation', parseFloat(e.target.value) || 0)}
+                  <NumberInput id="tcs-trading-localTransportation"
+                    value={trading.localTransportation}
+                    onValueChange={(v) => updateField('localTransportation', v)}
                     placeholder="0.00"
                     className={`w-full pl-10 pr-4 bg-white border border-slate-300 rounded-xl font-mono text-slate-900 focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
                   />
@@ -280,15 +264,14 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className={`block text-slate-800 mb-1.5 ${labelSize}`}>
+                <label htmlFor="tcs-trading-directWages" className={`block text-slate-800 mb-1.5 ${labelSize}`}>
                   Direct Wages / Customs (प्रत्यक्ष ज्याला तथा भन्सार शुल्क)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
-                  <input
-                    type="number"
-                    value={trading.directWages || ''}
-                    onChange={(e) => updateField('directWages', parseFloat(e.target.value) || 0)}
+                  <NumberInput id="tcs-trading-directWages"
+                    value={trading.directWages}
+                    onValueChange={(v) => updateField('directWages', v)}
                     placeholder="0.00"
                     className={`w-full pl-10 pr-4 bg-white border border-slate-300 rounded-xl font-mono text-slate-900 focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
                   />
@@ -311,15 +294,14 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <label className={`block text-slate-800 mb-1.5 ${labelSize}`}>
+                  <label htmlFor="tcs-trading-closingStock" className={`block text-slate-800 mb-1.5 ${labelSize}`}>
                     Current Year Closing Stock (चालु वर्षको अन्तिम मौज्दात) *
                   </label>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
-                    <input
-                      type="number"
-                      value={trading.closingStock || ''}
-                      onChange={(e) => updateField('closingStock', parseFloat(e.target.value) || 0)}
+                    <NumberInput id="tcs-trading-closingStock"
+                      value={trading.closingStock}
+                      onValueChange={(v) => updateField('closingStock', v)}
                       placeholder="0.00"
                       className={`w-full pl-10 pr-4 bg-white border border-emerald-400 rounded-xl font-mono font-bold text-emerald-950 text-base sm:text-lg focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
                     />
@@ -327,15 +309,14 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <label className={`block text-slate-700 mb-1.5 ${labelSize}`}>
+                  <label htmlFor="tcs-trading-previousYearClosingStock" className={`block text-slate-700 mb-1.5 ${labelSize}`}>
                     Previous Year Closing Stock (अघिल्लो वर्षको अन्तिम मौज्दात)
                   </label>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
-                    <input
-                      type="number"
-                      value={trading.previousYearClosingStock || ''}
-                      onChange={(e) => updateField('previousYearClosingStock', parseFloat(e.target.value) || 0)}
+                    <NumberInput id="tcs-trading-previousYearClosingStock"
+                      value={trading.previousYearClosingStock}
+                      onValueChange={(v) => updateField('previousYearClosingStock', v)}
                       placeholder="0.00"
                       className={`w-full pl-10 pr-4 bg-white border border-slate-300 rounded-xl font-mono text-slate-800 focus:ring-2 focus:ring-emerald-500 shadow-2xs ${inputSize}`}
                     />
@@ -347,7 +328,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
         </div>
 
         {/* Real-time Automated Results Display */}
-        <div className="bg-slate-900 text-white p-6 border-t border-slate-800">
+        <div className="bg-[#18352d] text-white p-6 border-t border-[#22463a]">
           <div className="flex items-center gap-2 mb-4 text-emerald-400 font-bold text-sm">
             <CheckCircle2 className="w-4 h-4" />
             <span>AUTOMATICALLY CALCULATED TRADING RESULTS (सफ्टवेयरले तुरुन्त निकालेको हिसाब):</span>
@@ -355,7 +336,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {/* Cost of Goods Available - Card 1 */}
-            <div className="bg-slate-800/80 p-4 rounded-xl border border-slate-700">
+            <div className="bg-[#22463a]/80 p-4 rounded-xl border border-[#2f5446]">
               <span className="text-xs text-slate-400 block mb-1">
                 Cost of Goods Available (उपलब्ध मालको कुल लागत)
               </span>
@@ -368,7 +349,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
             </div>
 
             {/* Cost of Goods Sold (COGS) - Card 2 */}
-            <div className="bg-slate-800/80 p-4 rounded-xl border border-slate-700">
+            <div className="bg-[#22463a]/80 p-4 rounded-xl border border-[#2f5446]">
               <span className="text-xs text-slate-400 block mb-1">
                 Cost of Goods Sold / COGS (बिक्री भएको मालको लागत)
               </span>

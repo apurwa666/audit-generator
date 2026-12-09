@@ -1,0 +1,182 @@
+import { AuditData, CalculatedReport } from '../types/audit';
+import { BLANK_AUDIT_TEMPLATE } from '../data/sampleAudits';
+import { calculateAllDaybookMonths, getDefaultDaybookData, isDaybookEntryFilled } from './daybookCalculations';
+import { calculateFixedAssetAmounts } from './auditCalculations';
+import { fiscalYearEndBs, toAsciiDigits, todayBs } from './nepaliDate';
+
+/**
+ * The fiscal year after `fy`, keeping its style: `2081/82` → `2082/83`, `2081/082` → `2082/083`.
+ * Returns '' when `fy` isn't a year pair.
+ */
+export function nextFiscalYear(fy: string): string {
+  const match = toAsciiDigits(fy || '').trim().match(/^(\d{4})\s*\/\s*(\d{2,4})$/);
+  if (!match) return '';
+  const start = parseInt(match[1], 10) + 1;
+  const endDigits = match[2].length;
+  const end = String((start + 1) % 10 ** endDigits).padStart(endDigits, '0');
+  return `${start}/${end}`;
+}
+
+const round2 = (n: number) => Math.round((n || 0) * 100) / 100;
+
+/**
+ * Starts the next fiscal year from a finished one ("Start next fiscal year").
+ *
+ * - This year's closing figures become next year's openings: opening capital, opening surplus,
+ *   opening stock, each fixed asset's opening WDV, the Ashadh VAT balance, and the daybook's
+ *   opening bank and cash.
+ * - This year's figures move into the previous-year columns, including depreciation, tax
+ *   provision and drawings, so the comparative balance sheet balances whenever this year's did.
+ * - Figures that belong to one year only (sales, purchases, expenses, VAT months, daybook
+ *   entries, year-end balances, UDIN) start empty.
+ */
+export function rollForwardToNextYear(data: AuditData, report: CalculatedReport): AuditData {
+  const nextFY = nextFiscalYear(data.client.currentFiscalYear);
+  const blank = BLANK_AUDIT_TEMPLATE;
+
+  // Effective figures exactly as the calculation used them, so last year's profit is reproduced.
+  const otherIncome = (data.otherIncome.bankInterest || 0) + (data.otherIncome.miscellaneousIncome || 0);
+  const salesUsed = report.totalIncomeCurrent - otherIncome;
+  const purchasesUsed =
+    report.costOfGoodsAvailableCurrent -
+    (data.trading.openingStock || 0) -
+    (data.trading.localTransportation || 0) -
+    (data.trading.directWages || 0);
+
+  // VAT position on the balance sheet, signed like the VAT Rec: + credit / receivable, − payable.
+  const netVat = report.netVatPayableOrReceivableVatRec; // + payable, − receivable
+  const synced = data.currentAssets.useVatRegisterReceivable;
+  const vatReceivableUsed = synced && netVat < 0 ? -netVat : data.currentAssets.vatReceivable || 0;
+  const vatPayableUsed = synced && netVat > 0 ? netVat : 0;
+
+  // Daybook: next year opens with this year's closing bank and cash, when the daybook was kept.
+  const daybookKept =
+    data.daybook?.months?.length === 12 && data.daybook.months.some((m) => m.entries.some(isDaybookEntryFilled));
+  const daybookTotals = daybookKept && data.daybook ? calculateAllDaybookMonths(data.daybook).fiscalYearTotals : null;
+  const daybook = getDefaultDaybookData(nextFY || undefined);
+  if (daybookTotals) {
+    daybook.initialFiscalYearOpeningBank = round2(daybookTotals.finalClosingBank);
+    daybook.initialFiscalYearOpeningCash = round2(daybookTotals.finalClosingCash);
+  }
+
+  return {
+    ...data,
+    client: {
+      ...data.client,
+      previousFiscalYear: data.client.currentFiscalYear,
+      currentFiscalYear: nextFY || data.client.currentFiscalYear,
+      reportingPeriodEnd: nextFY ? fiscalYearEndBs(nextFY) : data.client.reportingPeriodEnd,
+    },
+    auditor: { ...data.auditor, reportDate: todayBs(), udinNumber: '' },
+
+    capital: {
+      openingCapital: round2(report.totalProprietorFundCurrent),
+      additionalInvestment: 0,
+      withdrawalsDrawings: 0,
+      previousYearCapital: data.capital.openingCapital || 0,
+      previousYearAdditional: data.capital.additionalInvestment || 0,
+    },
+    reserves: {
+      openingSurplus: round2(report.closingReservesAndSurplusCurrent),
+      previousYearOpeningSurplus: data.reserves.openingSurplus || 0,
+    },
+    previousYear: {
+      depreciation: round2(report.totalDepreciationCurrent),
+      taxProvision: round2(report.calculatedTaxLiabilityCurrent),
+      drawings: data.capital.withdrawalsDrawings || 0,
+    },
+
+    trading: {
+      ...data.trading,
+      sales: 0,
+      previousYearSales: round2(salesUsed),
+      vatFreeSales: 0,
+      openingStock: data.trading.closingStock || 0,
+      previousYearOpeningStock: data.trading.openingStock || 0,
+      purchases: 0,
+      previousYearPurchases: round2(purchasesUsed),
+      localTransportation: 0,
+      previousYearLocalTransportation: data.trading.localTransportation || 0,
+      directWages: 0,
+      previousYearDirectWages: data.trading.directWages || 0,
+      closingStock: 0,
+      previousYearClosingStock: data.trading.closingStock || 0,
+    },
+    otherIncome: {
+      bankInterest: 0,
+      miscellaneousIncome: 0,
+      previousYearBankInterest: data.otherIncome.bankInterest || 0,
+      previousYearMiscellaneousIncome: data.otherIncome.miscellaneousIncome || 0,
+    },
+    adminExpenses: data.adminExpenses.map((e) => ({ ...e, previousYear: e.currentYear || 0, currentYear: 0 })),
+    finance: {
+      interestOnLoan: 0,
+      previousYearInterestOnLoan: data.finance.interestOnLoan || 0,
+      bankCharges: 0,
+      previousYearBankCharges: data.finance.bankCharges || 0,
+      disallowedInterestSec14: 0,
+    },
+
+    fixedAssets: data.fixedAssets.map((asset) => {
+      const closing = round2(calculateFixedAssetAmounts(asset).netBookValue);
+      return {
+        ...asset,
+        openingBalance: closing,
+        previousYearNetValue: closing,
+        additionsFirstHalf: 0,
+        additionsSecondHalf: 0,
+        additionsThirdHalf: 0,
+        totalAdditions: 0,
+        disposalsDuringYear: 0,
+      };
+    }),
+
+    currentAssets: {
+      cashAndBank: 0,
+      previousYearCashAndBank: data.currentAssets.cashAndBank || 0,
+      sundryDebtors: 0,
+      previousYearSundryDebtors: data.currentAssets.sundryDebtors || 0,
+      advanceIncomeTax: 0,
+      previousYearAdvanceIncomeTax: data.currentAssets.advanceIncomeTax || 0,
+      vatReceivable: 0,
+      // A VAT payable is carried as a negative receivable (same sign as the VAT Rec opening).
+      previousYearVatReceivable: round2(vatReceivableUsed - vatPayableUsed),
+      loansAndAdvances: 0,
+      previousYearLoansAndAdvances: data.currentAssets.loansAndAdvances || 0,
+      useVatRegisterReceivable: data.currentAssets.useVatRegisterReceivable,
+    },
+    currentLiabilities: {
+      sundryCreditors: 0,
+      previousYearSundryCreditors: data.currentLiabilities.sundryCreditors || 0,
+      bankOverdraft: 0,
+      previousYearBankOverdraft: data.currentLiabilities.bankOverdraft || 0,
+      auditFeePayable: 0,
+      previousYearAuditFeePayable: data.currentLiabilities.auditFeePayable || 0,
+      tdsOnAuditFeePayable: 0,
+      previousYearTdsOnAuditFeePayable: data.currentLiabilities.tdsOnAuditFeePayable || 0,
+      tdsOnHouseRentPayable: 0,
+      previousYearTdsOnHouseRentPayable: data.currentLiabilities.tdsOnHouseRentPayable || 0,
+      tdsOnTransportationPayable: 0,
+      previousYearTdsOnTransportationPayable: data.currentLiabilities.tdsOnTransportationPayable || 0,
+      salaryTdsPayable: 0,
+      previousYearSalaryTdsPayable: data.currentLiabilities.salaryTdsPayable || 0,
+      interestPayable: 0,
+      previousYearInterestPayable: data.currentLiabilities.interestPayable || 0,
+      otherPayables: 0,
+      previousYearOtherPayables: data.currentLiabilities.otherPayables || 0,
+    },
+    nonCurrentLiabilities: {
+      longTermBankLoans: 0,
+      previousYearLongTermBankLoans: data.nonCurrentLiabilities.longTermBankLoans || 0,
+      otherLongTermBorrowings: 0,
+      previousYearOtherLongTermBorrowings: data.nonCurrentLiabilities.otherLongTermBorrowings || 0,
+    },
+
+    // New VAT months; last year's Ashadh balance (after payments) waits to be confirmed.
+    vatReconciliation: blank.vatReconciliation.map((m) => ({ ...m })),
+    vatOpeningBalance: { amount: round2(-netVat), status: 'pending' },
+
+    daybook,
+    taxSettings: { ...data.taxSettings, manualTaxProvision: 0, donationSec12: 0 },
+  };
+}

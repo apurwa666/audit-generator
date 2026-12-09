@@ -44,12 +44,12 @@ export interface VatMonthRecord {
   monthName: string; // Shrawan, Bhadra, ...
   nepaliMonth: string; // साउन, भदौ, ...
   taxableSales: number; // Taxable Value (करयोग्य बिक्री)
-  salesVat: number; // VAT (१३%)
+  salesVat: number; // VAT (१३%) — stored copy; always read through getSalesVat()
   discountedSales: number; // Discounted Sales (छुट बिक्री)
   thapGhatSalesVat?: number; // Thap Ghat Sales VAT (थप घट बिक्री भ्याट)
   vatFreeSales?: number; // (kept for backwards-compatibility)
   taxablePurchase: number; // Taxable Value (करयोग्य खरिद)
-  purchaseVat: number; // VAT (१३%)
+  purchaseVat: number; // VAT (१३%) — stored copy; always read through getPurchaseVat()
   discountedPurchase: number; // Discounted Purchase (छुट खरिद)
   thapGhatPurchaseVat?: number; // Thap Ghat Purchase VAT (थप घट खरिद भ्याट)
   vatFreePurchase?: number; // (kept for backwards-compatibility)
@@ -180,6 +180,14 @@ export interface AuditData {
   vatOpeningBalance?: {
     amount: number;
     status: 'pending' | 'confirmed' | 'denied';
+  };
+
+  // Previous fiscal year figures the comparative columns need but that no other field holds.
+  // Filled by "Start next fiscal year" or entered by hand on the Balance Sheet tab.
+  previousYear?: {
+    depreciation: number; // अघिल्लो वर्षको ह्रासकट्टी
+    taxProvision: number; // अघिल्लो वर्षको आयकर व्यवस्था
+    drawings: number; // अघिल्लो वर्षको निजी खर्च
   };
 
   // Daily Transaction Daybook (Aligned with Nepal Government Framework)
@@ -357,6 +365,7 @@ export type AuditTab =
   | 'expenses'
   | 'fixedAssets'
   | 'balanceSheet'
+  | 'previousYear'
   | 'vat'
   | 'tax'
   | 'report';

@@ -7,8 +7,9 @@ import { toAsciiDigits } from './nepaliDate';
  * and some accept any letter. This guard lets through only:
  * - digits 0-9 (Nepali digits ०-९ are converted to 0-9),
  * - one decimal point,
- * - a leading minus sign, only on fields marked `data-allow-negative="true"`
- *   (for example VAT credits and accumulated losses).
+ * - a minus sign, only on fields marked `data-allow-negative="true"`
+ *   (for example VAT credits and accumulated losses). Typed into an empty field it starts
+ *   a negative number; pressed after the digits it flips the number's sign.
  *
  * Pasted text is cleaned: `Rs. 1,50,000.00` becomes `150000.00`, and `(1,200)` becomes
  * `-1200` on fields that allow negatives. Anything else that is not a number is rejected.
@@ -69,9 +70,25 @@ function handleKeyDown(event: KeyboardEvent) {
   }
 
   if (key === '.' && !input.value.includes('.') && !input.validity.badInput) return;
-  if (key === '-' && allowsNegative(input) && isEmpty(input)) return;
+  if (key === '-' && allowsNegative(input)) {
+    if (isEmpty(input)) return; // typed at the start, as usual
+    event.preventDefault();
+    toggleSign(input);
+    return;
+  }
 
   event.preventDefault();
+}
+
+/**
+ * Pressing `-` on a field that already holds a number flips its sign: `1500` becomes
+ * `-1500`, and `-1500` becomes `1500`. Number fields expose no cursor position, so the
+ * minus can't be typed in the middle; this lets users add it after typing the digits.
+ */
+function toggleSign(input: HTMLInputElement) {
+  if (input.validity.badInput || input.value === '') return;
+  const value = input.value;
+  setInputValue(input, value.startsWith('-') ? value.slice(1) : `-${value}`);
 }
 
 /** Covers mobile keyboards and IMEs, which often don't report a usable `key` on keydown. */
@@ -79,6 +96,12 @@ function handleBeforeInput(event: InputEvent) {
   const input = event.target;
   if (!isNumberInput(input) || !event.data) return;
   if (event.inputType === 'insertFromPaste') return; // handled by the paste listener
+  if (event.data === '-' && allowsNegative(input) && !isEmpty(input)) {
+    // Mobile keyboards: same sign flip as on desktop.
+    event.preventDefault();
+    toggleSign(input);
+    return;
+  }
   const allowed = allowsNegative(input) ? /^[0-9.-]+$/ : /^[0-9.]+$/;
   if (!allowed.test(event.data)) event.preventDefault();
 }

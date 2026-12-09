@@ -11,6 +11,8 @@ import {
 import { formatNPR } from '../utils/auditCalculations';
 import { NepaliDateInput } from './NepaliDateInput';
 import { DaybookLedgerTable } from './DaybookLedgerTable';
+import { NumberInput } from './NumberInput';
+import { useDialog } from './ui/DialogProvider';
 import {
   Printer,
   ChevronLeft,
@@ -95,6 +97,7 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
   const [form, setForm] = useState<EntryForm>(() => blankForm(monthFirstDate));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string>('');
+  const dialog = useDialog();
 
   const setField = <K extends keyof EntryForm>(key: K, value: EntryForm[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -120,8 +123,7 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
   };
 
   // Initial Fiscal Year Opening Balances (Shrawan 1)
-  const handleInitialOpeningChange = (field: 'bank' | 'cash', val: string) => {
-    const num = parseFloat(val) || 0;
+  const handleInitialOpeningChange = (field: 'bank' | 'cash', num: number) => {
     updateDaybook({
       ...daybook,
       initialFiscalYearOpeningBank: field === 'bank' ? num : daybook.initialFiscalYearOpeningBank || 0,
@@ -209,19 +211,27 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleDelete = (e: DaybookEntry) => {
-    if (!window.confirm(`"${e.particulars || e.voucherNo || e.date}" मेटाउने? (Delete this entry?)`)) return;
+  const handleDelete = async (e: DaybookEntry) => {
+    const ok = await dialog.confirm({
+      title: 'Delete this entry? (प्रविष्टि मेटाउने?)',
+      message: `"${e.particulars || e.voucherNo || e.date}" is removed from the daybook.`,
+      tone: 'danger',
+      confirmLabel: 'Delete entry',
+    });
+    if (!ok) return;
     writeMonthEntries(daybook.months[selectedMonthIdx].entries.filter((x) => x.id !== e.id));
     if (editingId === e.id) resetForm();
   };
 
   // Reset entire active month to blank entries
-  const handleResetActiveMonth = () => {
-    if (
-      window.confirm(
-        `के तपाईं ${activeProcessedMonth.nepaliMonth} (${activeProcessedMonth.monthName}) महिनाको सम्पूर्ण प्रविष्टि खाली गर्न चाहनुहुन्छ?`
-      )
-    ) {
+  const handleResetActiveMonth = async () => {
+    const ok = await dialog.confirm({
+      title: `Clear ${activeProcessedMonth.monthName}? (${activeProcessedMonth.nepaliMonth} खाली गर्ने?)`,
+      message: 'Every entry of this month is deleted. Later months recalculate from the new balance.',
+      tone: 'danger',
+      confirmLabel: 'Clear month',
+    });
+    if (ok) {
       const months = [...daybook.months];
       months[selectedMonthIdx] = getDefaultDaybookData(currentFiscalYear).months[selectedMonthIdx];
       updateDaybook({ ...daybook, months });
@@ -269,7 +279,7 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm transition cursor-pointer shadow-xs"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#18352d] hover:bg-[#22463a] text-white font-bold text-xs sm:text-sm transition cursor-pointer shadow-xs"
             >
               <Printer className="w-4 h-4 text-emerald-400" />
               <span>Print / Save as PDF (प्रिन्ट गर्नुहोस्)</span>
@@ -290,13 +300,13 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
         {/* 12-Month Navigation and Selector Bar */}
         <div className="mt-5 p-4 rounded-2xl bg-gradient-to-r from-sky-50 via-indigo-50/40 to-slate-50 border-2 border-sky-200/80 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 flex-wrap">
-            <label className="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-1.5">
+            <label htmlFor="dtd-selectedMonthIdx" className="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-1.5">
               <Calendar className="w-4 h-4 text-sky-700" />
               <span>महिना छनौट गर्नुहोस् (Select Month):</span>
             </label>
 
             {/* Dropdown Menu for 12 Months */}
-            <select
+            <select id="dtd-selectedMonthIdx"
               value={selectedMonthIdx}
               onChange={(e) => handleMonthChange(parseInt(e.target.value, 10))}
               className="bg-white border-2 border-sky-500 rounded-xl px-4 py-2 text-sm sm:text-base font-black text-sky-950 shadow-xs focus:ring-2 focus:ring-sky-600 cursor-pointer"
@@ -359,30 +369,28 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  <label htmlFor="dtd-daybook-initialFiscalYearOpeningBank" className="block text-xs font-semibold text-slate-600 mb-1">
                     सुरुवाती बैंक मौज्दात (Opening Bank Balance):
                   </label>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rs.</span>
-                    <input
-                      type="number"
-                      value={daybook.initialFiscalYearOpeningBank || ''}
-                      onChange={(e) => handleInitialOpeningChange('bank', e.target.value)}
+                    <NumberInput id="dtd-daybook-initialFiscalYearOpeningBank"
+                      value={daybook.initialFiscalYearOpeningBank}
+                      onValueChange={(v) => handleInitialOpeningChange('bank', v)}
                       placeholder="0.00"
                       className="w-full bg-white border border-slate-300 rounded-lg text-slate-900 font-bold pl-9 pr-3 py-1.5 text-sm focus:ring-2 focus:ring-sky-500 font-mono"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  <label htmlFor="dtd-daybook-initialFiscalYearOpeningCash" className="block text-xs font-semibold text-slate-600 mb-1">
                     सुरुवाती नगद मौज्दात (Opening Cash Balance):
                   </label>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rs.</span>
-                    <input
-                      type="number"
-                      value={daybook.initialFiscalYearOpeningCash || ''}
-                      onChange={(e) => handleInitialOpeningChange('cash', e.target.value)}
+                    <NumberInput id="dtd-daybook-initialFiscalYearOpeningCash"
+                      value={daybook.initialFiscalYearOpeningCash}
+                      onValueChange={(v) => handleInitialOpeningChange('cash', v)}
                       placeholder="0.00"
                       className="w-full bg-white border border-slate-300 rounded-lg text-slate-900 font-bold pl-9 pr-3 py-1.5 text-sm focus:ring-2 focus:ring-emerald-500 font-mono"
                     />
@@ -481,8 +489,8 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
             />
           </div>
           <div>
-            <label className={fieldLabel}>भौचर नं. (Voucher No.)</label>
-            <input
+            <label htmlFor="dtd-form-voucherNo" className={fieldLabel}>भौचर नं. (Voucher No.)</label>
+            <input id="dtd-form-voucherNo"
               type="text"
               value={form.voucherNo}
               onChange={(e) => setField('voucherNo', e.target.value)}
@@ -504,8 +512,8 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
             )}
           </div>
           <div>
-            <label className={fieldLabel}>खाता (Mode)</label>
-            <select
+            <label htmlFor="dtd-form-mode" className={fieldLabel}>खाता (Mode)</label>
+            <select id="dtd-form-mode"
               value={form.mode}
               onChange={(e) => setField('mode', e.target.value as EntryMode)}
               className={fieldInput}
@@ -521,8 +529,8 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
         {/* Row 2: description, amount */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 mt-4">
           <div className="lg:col-span-3">
-            <label className={fieldLabel}>विवरण (Particulars)</label>
-            <input
+            <label htmlFor="dtd-form-particulars" className={fieldLabel}>विवरण (Particulars)</label>
+            <input id="dtd-form-particulars"
               type="text"
               value={form.particulars}
               onChange={(e) => setField('particulars', e.target.value)}
@@ -531,8 +539,8 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
             />
           </div>
           <div>
-            <label className={fieldLabel}>रकम (Amount, Rs.)</label>
-            <input
+            <label htmlFor="dtd-form-amount" className={fieldLabel}>रकम (Amount, Rs.)</label>
+            <input id="dtd-form-amount"
               type="number"
               value={form.amount}
               onChange={(e) => setField('amount', e.target.value)}
@@ -575,8 +583,8 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
             {form.taxType !== 'none' && (
               <>
                 <div className="w-28">
-                  <label className={fieldLabel}>दर (Rate %)</label>
-                  <input
+                  <label htmlFor="dtd-form-taxRate" className={fieldLabel}>दर (Rate %)</label>
+                  <input id="dtd-form-taxRate"
                     type="number"
                     step="any"
                     value={form.taxRate}
@@ -597,8 +605,8 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
                   </datalist>
                 </div>
                 <div>
-                  <label className={fieldLabel}>थप / कट्टी</label>
-                  <select
+                  <label htmlFor="dtd-form-taxAction" className={fieldLabel}>थप / कट्टी</label>
+                  <select id="dtd-form-taxAction"
                     value={form.taxAction}
                     onChange={(e) => setField('taxAction', e.target.value as VatTdsAction)}
                     className={fieldInput}
@@ -630,8 +638,8 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
         {/* Row 4: optional fields */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
           <div>
-            <label className={fieldLabel}>समय (Time) — ऐच्छिक</label>
-            <input
+            <label htmlFor="dtd-form-time" className={fieldLabel}>समय (Time) — ऐच्छिक</label>
+            <input id="dtd-form-time"
               type="text"
               value={form.time}
               onChange={(e) => setField('time', e.target.value)}
@@ -640,8 +648,8 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
             />
           </div>
           <div>
-            <label className={fieldLabel}>L.F. — ऐच्छिक</label>
-            <input
+            <label htmlFor="dtd-form-lf" className={fieldLabel}>L.F. — ऐच्छिक</label>
+            <input id="dtd-form-lf"
               type="text"
               value={form.lf}
               onChange={(e) => setField('lf', e.target.value)}
@@ -650,8 +658,8 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
             />
           </div>
           <div>
-            <label className={fieldLabel}>कैफियत (Remarks) — ऐच्छिक</label>
-            <input
+            <label htmlFor="dtd-form-remarks" className={fieldLabel}>कैफियत (Remarks) — ऐच्छिक</label>
+            <input id="dtd-form-remarks"
               type="text"
               value={form.remarks}
               onChange={(e) => setField('remarks', e.target.value)}
@@ -729,7 +737,7 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
           {/* Printable Signature Lines */}
           <div className="mt-12 pt-6 border-t border-slate-300 flex justify-between items-end text-xs font-sans">
             <div className="text-center">
-              <div className="w-44 border-b border-slate-800 mb-2 pb-6 italic text-slate-400">
+              <div className="w-44 border-b border-[#22463a] mb-2 pb-6 italic text-slate-400">
                 [तयार गर्नेको दस्तखत]
               </div>
               <p className="font-bold text-slate-900">लेखापाल / क्यासियर</p>
@@ -737,7 +745,7 @@ export const DailyTransactionDaybook: React.FC<DailyTransactionDaybookProps> = (
             </div>
 
             <div className="text-center">
-              <div className="w-44 border-b border-slate-800 mb-2 pb-6 italic text-slate-400">
+              <div className="w-44 border-b border-[#22463a] mb-2 pb-6 italic text-slate-400">
                 [प्रमाणित गर्नेको दस्तखत]
               </div>
               <p className="font-bold text-slate-900">

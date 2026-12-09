@@ -2,6 +2,8 @@ import React from 'react';
 import { AuditData, CalculatedReport } from '../types/audit';
 import { formatNPR } from '../utils/auditCalculations';
 import { Calculator, CheckCircle2, ShieldAlert, Sparkles, Scale } from 'lucide-react';
+import { NumberInput } from './NumberInput';
+import { uiScale } from '../utils/uiScale';
 
 interface TaxComputationSectionProps {
   data: AuditData;
@@ -27,19 +29,8 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
     });
   };
 
-  const labelSize =
-    fontSize === 'xlarge'
-      ? 'text-base font-bold'
-      : fontSize === 'large'
-      ? 'text-sm font-semibold'
-      : 'text-xs font-semibold';
+  const { labelSize, inputSize } = uiScale(fontSize);
 
-  const inputSize =
-    fontSize === 'xlarge'
-      ? 'text-lg p-2.5'
-      : fontSize === 'large'
-      ? 'text-base p-2'
-      : 'text-sm p-1.5';
 
   const taxableBusinessIncome = Math.max(
     0,
@@ -60,10 +51,10 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Tax Method Selection - Field 1 */}
           <div>
-            <label className={`block text-slate-700 mb-1.5 ${labelSize}`}>
+            <label htmlFor="tcs-settings-taxRateType" className={`block text-slate-700 mb-1.5 ${labelSize}`}>
               Tax Assessment Method (कर निर्धारण विधि)
             </label>
-            <select
+            <select id="tcs-settings-taxRateType"
               value={settings.taxRateType}
               onChange={(e) => updateSetting('taxRateType', e.target.value as any)}
               className={`w-full bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-semibold focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
@@ -86,10 +77,10 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
           {/* Marital Status (for Slab) - Field 2 */}
           {settings.taxRateType === 'proprietorship_slab' && (
             <div>
-              <label className={`block text-slate-700 mb-1.5 ${labelSize}`}>
+              <label htmlFor="tcs-settings-maritalStatus" className={`block text-slate-700 mb-1.5 ${labelSize}`}>
                 Marital Status / Slab Type (दम्पती वा एकल स्थिति)
               </label>
-              <select
+              <select id="tcs-settings-maritalStatus"
                 value={settings.maritalStatus}
                 onChange={(e) => updateSetting('maritalStatus', e.target.value as any)}
                 className={`w-full bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
@@ -103,15 +94,14 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
           {/* Manual Input if manual - Field 2 */}
           {settings.taxRateType === 'manual' && (
             <div>
-              <label className={`block text-slate-700 mb-1.5 ${labelSize}`}>
+              <label htmlFor="tcs-settings-manualTaxProvision" className={`block text-slate-700 mb-1.5 ${labelSize}`}>
                 Manual Provision for Tax (म्यानुअल आयकर व्यवस्था)
               </label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
-                <input
-                  type="number"
-                  value={settings.manualTaxProvision || ''}
-                  onChange={(e) => updateSetting('manualTaxProvision', parseFloat(e.target.value) || 0)}
+                <NumberInput id="tcs-settings-manualTaxProvision"
+                  value={settings.manualTaxProvision}
+                  onValueChange={(v) => updateSetting('manualTaxProvision', v)}
                   placeholder="0.00"
                   className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 ${inputSize}`}
                 />
@@ -121,20 +111,17 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
 
           {/* Section 14 Disallowed Interest - Field 1 in Row 2 */}
           <div>
-            <label className={`block text-slate-700 mb-1.5 ${labelSize}`}>
+            <label htmlFor="tcs-finance-disallowedInterestSec14" className={`block text-slate-700 mb-1.5 ${labelSize}`}>
               Disallowed Interest U/S 14 (अस्वीकृत ब्याज - दफा १४)
             </label>
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
-              <input
-                type="number"
-                value={data.finance.disallowedInterestSec14 || ''}
-                onChange={(e) =>
-                  onFinanceChange({
+              <NumberInput id="tcs-finance-disallowedInterestSec14"
+                value={data.finance.disallowedInterestSec14}
+                onValueChange={(v) => onFinanceChange({
                     ...data.finance,
-                    disallowedInterestSec14: parseFloat(e.target.value) || 0,
-                  })
-                }
+                    disallowedInterestSec14: v,
+                  })}
                 placeholder="0.00"
                 className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 ${inputSize}`}
               />
@@ -253,14 +240,14 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
         </div>
 
         {/* Tax Slab Breakdown Box */}
-        <div className="bg-slate-900 text-white p-6 border-t border-slate-800">
+        <div className="bg-[#18352d] text-white p-6 border-t border-[#22463a]">
           <div className="flex items-center gap-2 mb-4 text-emerald-400 font-bold text-sm">
             <CheckCircle2 className="w-4 h-4" />
             <span>FINAL TAX COMPUTATION & NET TAX PAYABLE (अन्तिम आयकर दायित्व र तिर्नुपर्ने बाँकी):</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="bg-slate-800 p-4 rounded-xl border border-slate-700">
+            <div className="bg-[#22463a] p-4 rounded-xl border border-[#2f5446]">
               <span className="text-xs text-slate-400 block mb-1">
                 Total Tax Liability (कुल कर दायित्व)
               </span>
@@ -272,7 +259,7 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
               </span>
             </div>
 
-            <div className="bg-slate-800 p-4 rounded-xl border border-slate-700">
+            <div className="bg-[#22463a] p-4 rounded-xl border border-[#2f5446]">
               <span className="text-xs text-slate-400 block mb-1">
                 Less: Advance Tax Paid / TDS (कट्टी भएको अग्रिम कर)
               </span>

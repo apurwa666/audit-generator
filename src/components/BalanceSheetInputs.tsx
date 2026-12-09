@@ -2,6 +2,8 @@ import React from 'react';
 import { AuditData, CalculatedReport } from '../types/audit';
 import { formatNPR } from '../utils/auditCalculations';
 import { Scale, CheckCircle2, AlertTriangle, ArrowRight, ShieldCheck, HelpCircle, Lock } from 'lucide-react';
+import { NumberInput } from './NumberInput';
+import { uiScale } from '../utils/uiScale';
 
 interface BalanceSheetInputsProps {
   data: AuditData;
@@ -24,19 +26,8 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
   onNonCurrentLiabilitiesChange,
   fontSize,
 }) => {
-  const labelSize =
-    fontSize === 'xlarge'
-      ? 'text-base font-bold'
-      : fontSize === 'large'
-      ? 'text-sm font-semibold'
-      : 'text-xs font-semibold';
+  const { labelSize, inputSize } = uiScale(fontSize);
 
-  const inputSize =
-    fontSize === 'xlarge'
-      ? 'text-lg p-2.5'
-      : fontSize === 'large'
-      ? 'text-base p-2'
-      : 'text-sm p-1.5';
 
   return (
     <div className="space-y-6">
@@ -112,20 +103,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
 
             <div className="space-y-4">
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-capital-openingCapital" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Opening Capital (सुरुको पूँजी) *
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
-                  <input
-                    type="number"
-                    value={data.capital.openingCapital || ''}
-                    onChange={(e) =>
-                      onCapitalChange({
+                  <NumberInput id="bsi-capital-openingCapital"
+                    value={data.capital.openingCapital}
+                    onValueChange={(v) => onCapitalChange({
                         ...data.capital,
-                        openingCapital: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        openingCapital: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -133,20 +121,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
               </div>
 
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-capital-additionalInvestment" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Additional Investment (थप लगानी)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
-                  <input
-                    type="number"
-                    value={data.capital.additionalInvestment || ''}
-                    onChange={(e) =>
-                      onCapitalChange({
+                  <NumberInput id="bsi-capital-additionalInvestment"
+                    value={data.capital.additionalInvestment}
+                    onValueChange={(v) => onCapitalChange({
                         ...data.capital,
-                        additionalInvestment: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        additionalInvestment: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -154,20 +139,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
               </div>
 
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-capital-withdrawalsDrawings" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Proprietor's Drawings / Withdrawals (निजी खर्च / स्वामित्व निकासी)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
-                  <input
-                    type="number"
-                    value={data.capital.withdrawalsDrawings || ''}
-                    onChange={(e) =>
-                      onCapitalChange({
+                  <NumberInput id="bsi-capital-withdrawalsDrawings"
+                    value={data.capital.withdrawalsDrawings}
+                    onValueChange={(v) => onCapitalChange({
                         ...data.capital,
-                        withdrawalsDrawings: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        withdrawalsDrawings: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -196,20 +178,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
 
             <div className="space-y-4">
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-reserves-openingSurplus" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Opening Surplus / Retained Earnings (अघिल्लो वर्षसम्मको सञ्चित नाफा) *
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
-                  <input
-                    type="number"
-                    value={data.reserves.openingSurplus || ''}
-                    onChange={(e) =>
-                      onReservesChange({
+                  <NumberInput id="bsi-reserves-openingSurplus"
+                    value={data.reserves.openingSurplus}
+                    onValueChange={(v) => onReservesChange({
                         ...data.reserves,
-                        openingSurplus: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        openingSurplus: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -235,20 +214,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
               Non-Current Liabilities (दीर्घकालीन दायित्व तथा ऋण)
             </h3>
             <div>
-              <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+              <label htmlFor="bsi-nonCurrentLiabilities-longTermBankLoans" className={`block text-slate-700 mb-1 ${labelSize}`}>
                 Long Term Bank Loans (दीर्घकालीन बैंक ऋण)
               </label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
-                <input
-                  type="number"
-                  value={data.nonCurrentLiabilities.longTermBankLoans || ''}
-                  onChange={(e) =>
-                    onNonCurrentLiabilitiesChange({
+                <NumberInput id="bsi-nonCurrentLiabilities-longTermBankLoans"
+                  value={data.nonCurrentLiabilities.longTermBankLoans}
+                  onValueChange={(v) => onNonCurrentLiabilitiesChange({
                       ...data.nonCurrentLiabilities,
-                      longTermBankLoans: parseFloat(e.target.value) || 0,
-                    })
-                  }
+                      longTermBankLoans: v,
+                    })}
                   placeholder="0.00"
                   className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                 />
@@ -267,20 +243,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-currentLiabilities-sundryCreditors" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Sundry Creditors (साहुहरु / आपूर्तिकर्ता) *
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
-                  <input
-                    type="number"
-                    value={data.currentLiabilities.sundryCreditors || ''}
-                    onChange={(e) =>
-                      onCurrentLiabilitiesChange({
+                  <NumberInput id="bsi-currentLiabilities-sundryCreditors"
+                    value={data.currentLiabilities.sundryCreditors}
+                    onValueChange={(v) => onCurrentLiabilitiesChange({
                         ...data.currentLiabilities,
-                        sundryCreditors: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        sundryCreditors: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -288,20 +261,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
               </div>
 
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-currentLiabilities-bankOverdraft" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Bank Overdraft / Short-Term Loan (ओभरड्राफ्ट)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
-                  <input
-                    type="number"
-                    value={data.currentLiabilities.bankOverdraft || ''}
-                    onChange={(e) =>
-                      onCurrentLiabilitiesChange({
+                  <NumberInput id="bsi-currentLiabilities-bankOverdraft"
+                    value={data.currentLiabilities.bankOverdraft}
+                    onValueChange={(v) => onCurrentLiabilitiesChange({
                         ...data.currentLiabilities,
-                        bankOverdraft: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        bankOverdraft: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -309,20 +279,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
               </div>
 
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-currentLiabilities-auditFeePayable" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Audit Fee Payable (लेखापरीक्षण शुल्क)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
-                  <input
-                    type="number"
-                    value={data.currentLiabilities.auditFeePayable || ''}
-                    onChange={(e) =>
-                      onCurrentLiabilitiesChange({
+                  <NumberInput id="bsi-currentLiabilities-auditFeePayable"
+                    value={data.currentLiabilities.auditFeePayable}
+                    onValueChange={(v) => onCurrentLiabilitiesChange({
                         ...data.currentLiabilities,
-                        auditFeePayable: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        auditFeePayable: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -330,20 +297,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
               </div>
 
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-currentLiabilities-tdsOnAuditFeePayable" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   TDS on Audit Fee (लेखापरीक्षण TDS दायित्व)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
-                  <input
-                    type="number"
-                    value={data.currentLiabilities.tdsOnAuditFeePayable || ''}
-                    onChange={(e) =>
-                      onCurrentLiabilitiesChange({
+                  <NumberInput id="bsi-currentLiabilities-tdsOnAuditFeePayable"
+                    value={data.currentLiabilities.tdsOnAuditFeePayable}
+                    onValueChange={(v) => onCurrentLiabilitiesChange({
                         ...data.currentLiabilities,
-                        tdsOnAuditFeePayable: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        tdsOnAuditFeePayable: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -351,20 +315,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
               </div>
 
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-currentLiabilities-interestPayable" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Interest Payable (तिर्न बाँकी ब्याज)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
-                  <input
-                    type="number"
-                    value={data.currentLiabilities.interestPayable || ''}
-                    onChange={(e) =>
-                      onCurrentLiabilitiesChange({
+                  <NumberInput id="bsi-currentLiabilities-interestPayable"
+                    value={data.currentLiabilities.interestPayable}
+                    onValueChange={(v) => onCurrentLiabilitiesChange({
                         ...data.currentLiabilities,
-                        interestPayable: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        interestPayable: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -372,20 +333,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
               </div>
 
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-currentLiabilities-otherPayables" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Other Payables / Proprietor A/C (अन्य दायित्व)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
-                  <input
-                    type="number"
-                    value={data.currentLiabilities.otherPayables || ''}
-                    onChange={(e) =>
-                      onCurrentLiabilitiesChange({
+                  <NumberInput id="bsi-currentLiabilities-otherPayables"
+                    value={data.currentLiabilities.otherPayables}
+                    onValueChange={(v) => onCurrentLiabilitiesChange({
                         ...data.currentLiabilities,
-                        otherPayables: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        otherPayables: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -442,20 +400,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
             <div className="space-y-4">
               {/* Cash and Bank */}
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-currentAssets-cashAndBank" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Cash & Bank Balance (नगद तथा बैंक मौज्दात - Schedule 4) *
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
-                  <input
-                    type="number"
-                    value={data.currentAssets.cashAndBank || ''}
-                    onChange={(e) =>
-                      onCurrentAssetsChange({
+                  <NumberInput id="bsi-currentAssets-cashAndBank"
+                    value={data.currentAssets.cashAndBank}
+                    onValueChange={(v) => onCurrentAssetsChange({
                         ...data.currentAssets,
-                        cashAndBank: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        cashAndBank: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -477,20 +432,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
 
               {/* Sundry Debtors */}
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-currentAssets-sundryDebtors" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Sundry Debtors & Receivables (असामीहरु / ग्राहकबाट उठ्नुपर्ने - Schedule 5) *
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">रु.</span>
-                  <input
-                    type="number"
-                    value={data.currentAssets.sundryDebtors || ''}
-                    onChange={(e) =>
-                      onCurrentAssetsChange({
+                  <NumberInput id="bsi-currentAssets-sundryDebtors"
+                    value={data.currentAssets.sundryDebtors}
+                    onValueChange={(v) => onCurrentAssetsChange({
                         ...data.currentAssets,
-                        sundryDebtors: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        sundryDebtors: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -520,8 +472,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                 </div>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
-                  <input
-                    type="number"
+                  <NumberInput
                     value={
                       data.currentAssets.useVatRegisterReceivable && report.netVatPayableOrReceivableVatRec < 0
                         ? Math.abs(report.netVatPayableOrReceivableVatRec)
@@ -529,12 +480,10 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                     }
                     disabled={data.currentAssets.useVatRegisterReceivable}
                     readOnly={data.currentAssets.useVatRegisterReceivable}
-                    onChange={(e) =>
-                      onCurrentAssetsChange({
+                    onValueChange={(v) => onCurrentAssetsChange({
                         ...data.currentAssets,
-                        vatReceivable: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        vatReceivable: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize} ${
                       data.currentAssets.useVatRegisterReceivable ? 'pr-24 bg-slate-100 text-slate-800 cursor-not-allowed select-none' : ''
@@ -551,20 +500,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
 
               {/* Advance Income Tax */}
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-currentAssets-advanceIncomeTax" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Advance Income Tax / TDS Receivable (अग्रिम आयकर तथा TDS)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
-                  <input
-                    type="number"
-                    value={data.currentAssets.advanceIncomeTax || ''}
-                    onChange={(e) =>
-                      onCurrentAssetsChange({
+                  <NumberInput id="bsi-currentAssets-advanceIncomeTax"
+                    value={data.currentAssets.advanceIncomeTax}
+                    onValueChange={(v) => onCurrentAssetsChange({
                         ...data.currentAssets,
-                        advanceIncomeTax: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        advanceIncomeTax: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />
@@ -573,20 +519,17 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
 
               {/* Loans and Advances */}
               <div>
-                <label className={`block text-slate-700 mb-1 ${labelSize}`}>
+                <label htmlFor="bsi-currentAssets-loansAndAdvances" className={`block text-slate-700 mb-1 ${labelSize}`}>
                   Loans & Advances / Deposit (धरौटी तथा अन्य पेश्की)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
-                  <input
-                    type="number"
-                    value={data.currentAssets.loansAndAdvances || ''}
-                    onChange={(e) =>
-                      onCurrentAssetsChange({
+                  <NumberInput id="bsi-currentAssets-loansAndAdvances"
+                    value={data.currentAssets.loansAndAdvances}
+                    onValueChange={(v) => onCurrentAssetsChange({
                         ...data.currentAssets,
-                        loansAndAdvances: parseFloat(e.target.value) || 0,
-                      })
-                    }
+                        loansAndAdvances: v,
+                      })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
                   />

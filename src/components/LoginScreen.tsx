@@ -125,12 +125,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess, fontSi
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Phone / Username */}
           <div>
-            <label className="block text-slate-200 text-sm sm:text-base font-bold mb-1.5">
+            <label htmlFor="ls-identifier" className="block text-slate-200 text-sm sm:text-base font-bold mb-1.5">
               फोन नम्बर वा प्रयोगकर्ता नाम (Phone Number / Username): *
             </label>
             <div className="relative">
               <Phone className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-              <input
+              <input id="ls-identifier"
                 type="text"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
@@ -144,7 +144,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess, fontSi
           {/* PAN Number */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-slate-200 text-sm sm:text-base font-bold">
+              <label htmlFor="ls-panNo" className="text-slate-200 text-sm sm:text-base font-bold">
                 स्थायी लेखा नम्बर (PAN Number): *
               </label>
               {panNo.trim() && (
@@ -162,7 +162,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess, fontSi
             </div>
             <div className="relative">
               <Hash className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-              <input
+              <input id="ls-panNo"
                 type="text"
                 value={panNo}
                 onChange={(e) => setPanNo(e.target.value)}
@@ -180,12 +180,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess, fontSi
 
           {/* Password */}
           <div>
-            <label className="block text-slate-200 text-sm sm:text-base font-bold mb-1.5">
+            <label htmlFor="ls-password" className="block text-slate-200 text-sm sm:text-base font-bold mb-1.5">
               पासवर्ड (Password): *
             </label>
             <div className="relative">
               <Lock className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-              <input
+              <input id="ls-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -202,12 +202,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess, fontSi
           {/* Confirm Password (Register only) */}
           {mode === 'register' && (
             <div>
-              <label className="block text-slate-200 text-sm sm:text-base font-bold mb-1.5">
+              <label htmlFor="ls-confirmPassword" className="block text-slate-200 text-sm sm:text-base font-bold mb-1.5">
                 पासवर्ड पुनः दोहोर्याउनुहोस् (Confirm Password): *
               </label>
               <div className="relative">
                 <Lock className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-                <input
+                <input id="ls-confirmPassword"
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
