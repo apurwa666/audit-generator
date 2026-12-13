@@ -499,6 +499,10 @@ useEffect(() => {
           report={report}
           onChange={handleVatChange}
           onOpeningChange={handleVatOpeningChange}
+          onOutstandingChange={(vatOutstandingPayable) => setData((prev) => ({ ...prev, vatOutstandingPayable }))}
+          onSyncBalanceSheet={() =>
+            setData((prev) => ({ ...prev, currentAssets: { ...prev.currentAssets, useVatRegisterReceivable: true } }))
+          }
           fontSize={fontSize}
         />
       )}

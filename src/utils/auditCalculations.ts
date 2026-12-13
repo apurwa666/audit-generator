@@ -1,4 +1,4 @@
-import { AuditData, CalculatedReport, VatMonthRecord } from '../types/audit';
+import { AuditData, CalculatedReport, FixedAssetItem, VatMonthRecord } from '../types/audit';
 
 export interface FixedAssetCalculation {
   additions: number;
@@ -14,6 +14,11 @@ export function getFixedAssetAdditions(asset: AuditData['fixedAssets'][number]):
   }
 
   return (asset.additionsFirstHalf || 0) + (asset.additionsSecondHalf || 0) + (asset.additionsThirdHalf || 0);
+}
+
+/** Last year's depreciation rate of an asset; when not entered, the same as this year's. */
+export function getPreviousYearRate(asset: FixedAssetItem): number {
+  return asset.previousYearRatePercent || asset.ratePercent;
 }
 
 export function calculateFixedAssetAmounts(
@@ -106,12 +111,15 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const totalPayableVatRec = vatRunningPayable.length ? vatRunningPayable[vatRunningPayable.length - 1] : vatOpening;
   const totalThapGhatVat = data.vatReconciliation.reduce((sum, m) => sum + (m.thapGhatVat || 0), 0);
 
-  const netVatPayableOrReceivableVatRec =
+  const vatPayableAfterPaymentsVatRec =
     (totalSalesVatRec + totalThapGhatSalesVatRec) -
     (totalPurchaseVatRec + totalThapGhatPurchaseVatRec) -
     vatOpening -
     totalVatPaidVatRec +
     totalThapGhatVat;
+  // Year-end position: payable after payments plus the outstanding payable typed in the VAT Rec.
+  const netVatPayableOrReceivableVatRec =
+    Math.round((vatPayableAfterPaymentsVatRec + (data.vatOutstandingPayable || 0)) * 100) / 100;
 
   // Effective Sales and Purchases (auto-pull from VAT register if configured)
   const currentSales = data.trading.useVatRegisterTotals && totalTaxableSalesVatRec > 0
@@ -290,8 +298,10 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const totalEquityPrevious = totalProprietorFundPrevious + closingReservesAndSurplusPrevious;
 
   // 9. Current Assets (Schedule 4, 5, etc.)
-  const effectiveVatReceivable = data.currentAssets.useVatRegisterReceivable && netVatPayableOrReceivableVatRec < 0
-    ? Math.abs(netVatPayableOrReceivableVatRec)
+  // Synced with the VAT Rec: a negative position is a receivable, a positive one a payable.
+  const vatSynced = data.currentAssets.useVatRegisterReceivable;
+  const effectiveVatReceivable = vatSynced
+    ? Math.max(0, -netVatPayableOrReceivableVatRec)
     : (data.currentAssets.vatReceivable || 0);
 
   const totalCurrentAssetsCurrent =
@@ -311,9 +321,10 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     (data.currentAssets.previousYearLoansAndAdvances || 0);
 
   // 10. Current Liabilities & Provisions (Schedule 6)
-  const effectiveVatPayable = data.currentAssets.useVatRegisterReceivable && netVatPayableOrReceivableVatRec > 0
-    ? netVatPayableOrReceivableVatRec
-    : 0;
+  const effectiveVatPayable = vatSynced
+    ? Math.max(0, netVatPayableOrReceivableVatRec)
+    : (data.currentLiabilities.vatPayable || 0);
+  const vatPayablePrevious = data.currentLiabilities.previousYearVatPayable || 0;
 
   const totalCurrentLiabilitiesCurrent =
     (data.currentLiabilities.sundryCreditors || 0) +
@@ -338,6 +349,7 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     (data.currentLiabilities.previousYearSalaryTdsPayable || 0) +
     (data.currentLiabilities.previousYearInterestPayable || 0) +
     (data.currentLiabilities.previousYearOtherPayables || 0) +
+    vatPayablePrevious +
     calculatedTaxLiabilityPrevious;
 
   const netCurrentAssetsCurrent = totalCurrentAssetsCurrent - totalCurrentLiabilitiesCurrent;
@@ -466,7 +478,11 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     totalThapGhatPurchaseVatRec,
     totalVatPaidVatRec,
     totalPayableVatRec,
+    vatPayableAfterPaymentsVatRec,
     netVatPayableOrReceivableVatRec,
+    vatReceivableCurrent: effectiveVatReceivable,
+    vatPayableCurrent: effectiveVatPayable,
+    vatPayablePrevious,
 
     cashFlow: {
       cashFromOperations,

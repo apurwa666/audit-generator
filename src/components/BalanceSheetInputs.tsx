@@ -349,6 +349,41 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                   />
                 </div>
               </div>
+
+              {/* VAT Payable: from the VAT Rec year-end position when synced */}
+              <div>
+                <label htmlFor="bsi-currentLiabilities-vatPayable" className={`block text-slate-700 mb-1 ${labelSize}`}>
+                  VAT Payable (भ्याट तिर्नुपर्ने)
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <NumberInput id="bsi-currentLiabilities-vatPayable"
+                    value={data.currentAssets.useVatRegisterReceivable ? report.vatPayableCurrent : data.currentLiabilities.vatPayable}
+                    disabled={data.currentAssets.useVatRegisterReceivable}
+                    readOnly={data.currentAssets.useVatRegisterReceivable}
+                    onValueChange={(v) => onCurrentLiabilitiesChange({
+                        ...data.currentLiabilities,
+                        vatPayable: v,
+                      })}
+                    placeholder="0.00"
+                    aria-describedby="bsi-vat-payable-hint"
+                    className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize} ${
+                      data.currentAssets.useVatRegisterReceivable ? 'pr-24 bg-slate-100 text-slate-800 cursor-not-allowed select-none' : ''
+                    }`}
+                  />
+                  {data.currentAssets.useVatRegisterReceivable && (
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1 text-xs text-emerald-800 font-semibold bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
+                      <Lock className="w-3 h-3 text-emerald-700" aria-hidden="true" />
+                      Locked
+                    </span>
+                  )}
+                </div>
+                <span id="bsi-vat-payable-hint" className="mt-1 block text-xs text-slate-500">
+                  {data.currentAssets.useVatRegisterReceivable
+                    ? 'From the VAT Rec: payable after payments + outstanding payable, when positive.'
+                    : 'Tick "Sync from VAT Table" under VAT Receivable to take it from the VAT Rec.'}
+                </span>
+              </div>
             </div>
 
             <div className="mt-4 bg-slate-100 p-3 rounded-lg flex items-center justify-between text-sm font-bold text-slate-800">
@@ -467,15 +502,15 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                       }
                       className="rounded text-emerald-600 w-3 h-3"
                     />
-                    <span>Sync from VAT Table</span>
+                    <span>Sync from VAT Table (receivable & payable)</span>
                   </label>
                 </div>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
                   <NumberInput
                     value={
-                      data.currentAssets.useVatRegisterReceivable && report.netVatPayableOrReceivableVatRec < 0
-                        ? Math.abs(report.netVatPayableOrReceivableVatRec)
+                      data.currentAssets.useVatRegisterReceivable
+                        ? report.vatReceivableCurrent
                         : (data.currentAssets.vatReceivable || '')
                     }
                     disabled={data.currentAssets.useVatRegisterReceivable}

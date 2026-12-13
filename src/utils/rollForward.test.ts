@@ -89,14 +89,15 @@ describe('rollForwardToNextYear', () => {
     expect(rolled.vatOpeningBalance).toEqual({ amount: -10_800, status: 'pending' });
   });
 
-  it('carries a VAT payable shown on the balance sheet as a negative receivable', () => {
+  it('carries a VAT payable on the balance sheet into the previous-year VAT payable', () => {
     const data = withVatMonths(makeBalancedAudit(), 80_000, 50_000, 3_000);
     data.currentAssets.useVatRegisterReceivable = true;
     data.currentAssets.cashAndBank += 10_800; // keep it balanced: the unpaid VAT is now a liability
     const report = calculateAuditReport(data);
     expect(report.isBalancedCurrent).toBe(true);
     const rolled = rollForwardToNextYear(data, report);
-    expect(rolled.currentAssets.previousYearVatReceivable).toBe(-10_800);
+    expect(rolled.currentAssets.previousYearVatReceivable).toBe(0);
+    expect(rolled.currentLiabilities.previousYearVatPayable).toBe(10_800);
     expect(calculateAuditReport(rolled).isBalancedPrevious).toBe(true);
   });
 
@@ -118,5 +119,21 @@ describe('rollForwardToNextYear', () => {
     const rolled = rollForwardToNextYear(data, calculateAuditReport(data));
     expect(rolled.daybook?.initialFiscalYearOpeningBank).toBe(3_500);
     expect(rolled.daybook?.months.every((m) => m.entries.every((e) => !e.receipts && !e.payments))).toBe(true);
+  });
+
+  it('includes the outstanding payable in the carried VAT balance and resets it', () => {
+    const data = withVatMonths(makeBalancedAudit(), 80_000, 50_000, 3_000); // 10,800 payable after payments
+    data.vatOutstandingPayable = -15_000; // turns it into a 4,200 receivable
+    data.currentAssets.useVatRegisterReceivable = true;
+    const rolled = rollForwardToNextYear(data, calculateAuditReport(data));
+    expect(rolled.vatOpeningBalance).toEqual({ amount: 4_200, status: 'pending' });
+    expect(rolled.currentAssets.previousYearVatReceivable).toBe(4_200);
+    expect(rolled.vatOutstandingPayable).toBe(0);
+  });
+
+  it('keeps each asset’s rate as last year’s rate', () => {
+    const data = makeBalancedAudit();
+    const rolled = rollForwardToNextYear(data, calculateAuditReport(data));
+    rolled.fixedAssets.forEach((a, i) => expect(a.previousYearRatePercent).toBe(data.fixedAssets[i].ratePercent));
   });
 });

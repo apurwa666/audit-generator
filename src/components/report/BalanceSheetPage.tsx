@@ -54,6 +54,17 @@ export const BalanceSheetPage: React.FC<ReportPageProps> = ({ data, report, curr
               <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.closingReservesAndSurplusCurrent)}</td>
               <td className="py-1 px-3 text-right">{formatNPR(report.closingReservesAndSurplusPrevious)}</td>
             </tr>
+            {/* Opening surplus, part of the reserve above; the previous-year figure is highlighted */}
+            <tr className="text-[11px] italic text-slate-700">
+              <td className="py-0.5 pl-6 pr-3 border-r border-slate-800 font-sans">
+                of which Opening Surplus (सुरुको सञ्चित नाफा), included above
+              </td>
+              <td className="py-0.5 px-2 text-center border-r border-slate-800 font-sans"></td>
+              <td className="py-0.5 px-3 text-right border-r border-slate-800">{formatNPR(data.reserves.openingSurplus)}</td>
+              <td className="py-0.5 px-3 text-right not-italic font-bold text-slate-950 bg-amber-100 outline outline-1 outline-amber-500 [print-color-adjust:exact]">
+                {formatNPR(data.reserves.previousYearOpeningSurplus)}
+              </td>
+            </tr>
             {data.nonCurrentLiabilities.longTermBankLoans > 0 && (
               <tr>
                 <td className="py-1 px-3 border-r border-slate-800 font-sans">Long Term Loans & Borrowings</td>
@@ -114,11 +125,11 @@ export const BalanceSheetPage: React.FC<ReportPageProps> = ({ data, report, curr
               <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(data.currentAssets.sundryDebtors)}</td>
               <td className="py-1 px-3 text-right">{formatNPR(data.currentAssets.previousYearSundryDebtors)}</td>
             </tr>
-            {data.currentAssets.vatReceivable > 0 && (
+            {(report.vatReceivableCurrent > 0 || (data.currentAssets.previousYearVatReceivable || 0) !== 0) && (
               <tr>
                 <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">VAT Receivable (लिनुपर्ने भ्याट)</td>
                 <td className="py-1 px-2 text-center border-r border-slate-800 font-sans"></td>
-                <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(data.currentAssets.vatReceivable)}</td>
+                <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.vatReceivableCurrent)}</td>
                 <td className="py-1 px-3 text-right">{formatNPR(data.currentAssets.previousYearVatReceivable)}</td>
               </tr>
             )}

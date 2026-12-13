@@ -113,10 +113,10 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
                   <td className="py-1 px-3 text-right border-r border-slate-700 w-36">{formatNPR(data.currentAssets.sundryDebtors)}</td>
                   <td className="py-1 px-3 text-right w-36">{formatNPR(data.currentAssets.previousYearSundryDebtors)}</td>
                 </tr>
-                {data.currentAssets.vatReceivable > 0 && (
+                {(report.vatReceivableCurrent > 0 || (data.currentAssets.previousYearVatReceivable || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">VAT Receivable</td>
-                    <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentAssets.vatReceivable)}</td>
+                    <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(report.vatReceivableCurrent)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentAssets.previousYearVatReceivable)}</td>
                   </tr>
                 )}
@@ -137,7 +137,7 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
                 <tr className="bg-slate-100 font-bold">
                   <td className="py-1 px-3 border-r border-slate-700 font-sans">Total Debtors & Receivables</td>
                   <td className="py-1 px-3 text-right border-r border-slate-700">
-                    {formatNPR(data.currentAssets.sundryDebtors + data.currentAssets.vatReceivable + data.currentAssets.advanceIncomeTax + data.currentAssets.loansAndAdvances)}
+                    {formatNPR((data.currentAssets.sundryDebtors || 0) + report.vatReceivableCurrent + (data.currentAssets.advanceIncomeTax || 0) + (data.currentAssets.loansAndAdvances || 0))}
                   </td>
                   <td className="py-1 px-3 text-right">
                     {formatNPR(data.currentAssets.previousYearSundryDebtors + data.currentAssets.previousYearVatReceivable + data.currentAssets.previousYearAdvanceIncomeTax + data.currentAssets.previousYearLoansAndAdvances)}
@@ -213,6 +213,13 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">Other Payables / Proprietor Account</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentLiabilities.otherPayables)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentLiabilities.previousYearOtherPayables)}</td>
+                  </tr>
+                )}
+                {(report.vatPayableCurrent > 0 || report.vatPayablePrevious > 0) && (
+                  <tr>
+                    <td className="py-1 px-3 border-r border-slate-700 font-sans">VAT Payable (भ्याट तिर्नुपर्ने)</td>
+                    <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(report.vatPayableCurrent)}</td>
+                    <td className="py-1 px-3 text-right">{formatNPR(report.vatPayablePrevious)}</td>
                   </tr>
                 )}
                 <tr>

@@ -38,6 +38,8 @@ export interface FixedAssetItem {
   totalAdditions: number; // कुल थप
   disposalsDuringYear: number; // बिक्री वा कट्टी
   previousYearNetValue: number; // अघिल्लो वर्षको खुद मौज्दात
+  /** Depreciation rate used last year; shown in the report's fixed asset schedule. Unset = same as this year. */
+  previousYearRatePercent?: number;
 }
 
 export interface VatMonthRecord {
@@ -162,6 +164,9 @@ export interface AuditData {
     previousYearInterestPayable: number;
     otherPayables: number; // अन्य तिर्नुपर्ने दायित्व / Proprietor A/C
     previousYearOtherPayables: number;
+    /** भ्याट तिर्नुपर्ने: typed in when "Sync from VAT Table" is off; otherwise taken from the VAT Rec. */
+    vatPayable?: number;
+    previousYearVatPayable?: number;
   };
 
   // Non-Current Liabilities (Note / Schedule for Long Term)
@@ -177,6 +182,13 @@ export interface AuditData {
 
   // Previous fiscal year's Ashadh closing VAT balance, carried into Shrawan once confirmed.
   // Positive = credit carried forward, negative = payable (same sign as the Payable column).
+  /**
+   * VAT Rec "Outstanding Payable" (बाँकी तिर्नुपर्ने): added to the VAT payable after payments.
+   * Positive = more payable, negative = reduces it. The sum goes to the balance sheet as
+   * VAT payable (positive) or VAT receivable (negative).
+   */
+  vatOutstandingPayable?: number;
+
   vatOpeningBalance?: {
     amount: number;
     status: 'pending' | 'confirmed' | 'denied';
@@ -291,7 +303,14 @@ export interface CalculatedReport {
   totalThapGhatPurchaseVatRec?: number;
   totalVatPaidVatRec?: number;
   totalPayableVatRec?: number;
+  /** VAT payable after payments, before the outstanding payable (+ payable, − receivable). */
+  vatPayableAfterPaymentsVatRec: number;
+  /** Year-end VAT position: payable after payments + outstanding payable (+ payable, − receivable). */
   netVatPayableOrReceivableVatRec: number;
+  /** VAT receivable and VAT payable used in the balance sheet. */
+  vatReceivableCurrent: number;
+  vatPayableCurrent: number;
+  vatPayablePrevious: number;
 
   // Cash Flow
   cashFlow: {

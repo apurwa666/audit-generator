@@ -84,3 +84,23 @@ describe('runAuditChecks', () => {
     expect(failed.at(-1)?.severity).toBe('warning');
   });
 });
+
+describe('opening capital check', () => {
+  const withPreviousCapital = () => {
+    const d = makeBalancedAudit();
+    d.capital.previousYearCapital = 400_000; // last year closed at 400,000; opening is 500,000
+    return d;
+  };
+
+  it('warns when opening capital differs and there is no additional investment', () => {
+    expect(check(withPreviousCapital(), 'opening-capital')?.ok).toBe(false);
+  });
+
+  it('does not warn when there is additional investment', () => {
+    const d = withPreviousCapital();
+    d.capital.additionalInvestment = 100_000;
+    const c = check(d, 'opening-capital');
+    expect(c?.ok).toBe(true);
+    expect(c?.detail).toContain('additional investment');
+  });
+});

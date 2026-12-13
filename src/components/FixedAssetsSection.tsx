@@ -160,7 +160,7 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[900px]">
+          <table className="fa-grid w-full text-left border-collapse min-w-[1400px]">
             <thead>
               <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-xs font-bold">
                 <th className="py-3 px-3 w-10 text-center">S.N.</th>
@@ -171,6 +171,9 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
                 <th className="py-3 px-3 text-right w-28">Disposal (कट्टी)</th>
                 <th className="py-3 px-3 text-right w-36 bg-slate-200/50">For Depr. (कुल आधार)</th>
                 <th className="py-3 px-3 text-center w-16">Rate %</th>
+                <th className="py-3 px-3 text-center w-24" title="Depreciation rate used last year; shown in the report">
+                  Prev. Yr Rate %
+                </th>
                 <th className="py-3 px-3 text-right w-36 bg-amber-50">Depreciation (ह्रासकट्टी)</th>
                 <th className="py-3 px-3 text-right w-36 bg-emerald-50">Net Block (अन्तिम बाँकी)</th>
                 <th className="py-3 px-3 w-10 text-center"></th>
@@ -197,14 +200,14 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
                         value={asset.name}
                         onChange={(e) => updateAsset(asset.id, 'name', e.target.value)}
                         placeholder="Asset Name (English)"
-                        className="w-full font-bold text-slate-900 bg-transparent border-0 border-b border-transparent hover:border-slate-300 focus:border-emerald-500 focus:bg-white rounded px-1 text-sm"
+                        className="block w-full font-bold text-slate-900 bg-transparent border-0 border-b border-transparent hover:border-slate-300 focus:border-emerald-500 focus:bg-white rounded px-1 text-sm"
                       />
                       <input
                         type="text"
                         value={asset.nepaliName}
                         onChange={(e) => updateAsset(asset.id, 'nepaliName', e.target.value)}
                         placeholder="नेपाली नाम"
-                        className="w-full text-slate-500 bg-transparent border-0 border-b border-transparent hover:border-slate-300 focus:border-emerald-500 focus:bg-white rounded px-1 text-xs mt-0.5"
+                        className="block w-full text-slate-500 bg-transparent border-0 border-b border-transparent hover:border-slate-300 focus:border-emerald-500 focus:bg-white rounded px-1 text-xs mt-0.5"
                       />
                     </td>
 
@@ -263,6 +266,18 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
                       {asset.ratePercent}%
                     </td>
 
+                    {/* Previous year's rate (blank = same as this year) */}
+                    <td className="py-1.5 px-2 text-center">
+                      <NumberInput
+                        value={asset.previousYearRatePercent}
+                        onValueChange={(v) => updateAsset(asset.id, 'previousYearRatePercent', v)}
+                        placeholder={String(asset.ratePercent)}
+                        aria-label={`Previous year depreciation rate %, ${asset.name || 'asset'}`}
+                        title="Blank = same as this year's rate"
+                        className={`w-full text-center font-mono ${inputSize}`}
+                      />
+                    </td>
+
                     {/* Depreciation Amount (AUTO) */}
                     <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-900 bg-amber-50/70">
                       रु. {formatNPR(deprAmount)}
@@ -314,6 +329,7 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
                     )
                   )}
                 </td>
+                <td className="py-3 px-3 text-center">-</td>
                 <td className="py-3 px-3 text-center">-</td>
                 <td className="py-3 px-3 text-right font-mono text-amber-900 bg-amber-100/70 font-bold text-base">
                   रु. {formatNPR(report.totalDepreciationCurrent)}

@@ -43,11 +43,11 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
     (data.trading.localTransportation || 0) -
     (data.trading.directWages || 0);
 
-  // VAT position on the balance sheet, signed like the VAT Rec: + credit / receivable, − payable.
-  const netVat = report.netVatPayableOrReceivableVatRec; // + payable, − receivable
-  const synced = data.currentAssets.useVatRegisterReceivable;
-  const vatReceivableUsed = synced && netVat < 0 ? -netVat : data.currentAssets.vatReceivable || 0;
-  const vatPayableUsed = synced && netVat > 0 ? netVat : 0;
+  // Year-end VAT position incl. the outstanding payable (+ payable, − receivable), and the
+  // receivable / payable the balance sheet actually used.
+  const netVat = report.netVatPayableOrReceivableVatRec;
+  const vatReceivableUsed = report.vatReceivableCurrent;
+  const vatPayableUsed = report.vatPayableCurrent;
 
   // Daybook: next year opens with this year's closing bank and cash, when the daybook was kept.
   const daybookKept =
@@ -123,6 +123,7 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
         ...asset,
         openingBalance: closing,
         previousYearNetValue: closing,
+        previousYearRatePercent: asset.ratePercent,
         additionsFirstHalf: 0,
         additionsSecondHalf: 0,
         additionsThirdHalf: 0,
@@ -140,7 +141,7 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
       previousYearAdvanceIncomeTax: data.currentAssets.advanceIncomeTax || 0,
       vatReceivable: 0,
       // A VAT payable is carried as a negative receivable (same sign as the VAT Rec opening).
-      previousYearVatReceivable: round2(vatReceivableUsed - vatPayableUsed),
+      previousYearVatReceivable: round2(vatReceivableUsed),
       loansAndAdvances: 0,
       previousYearLoansAndAdvances: data.currentAssets.loansAndAdvances || 0,
       useVatRegisterReceivable: data.currentAssets.useVatRegisterReceivable,
@@ -164,6 +165,8 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
       previousYearInterestPayable: data.currentLiabilities.interestPayable || 0,
       otherPayables: 0,
       previousYearOtherPayables: data.currentLiabilities.otherPayables || 0,
+      vatPayable: 0,
+      previousYearVatPayable: round2(vatPayableUsed),
     },
     nonCurrentLiabilities: {
       longTermBankLoans: 0,
@@ -175,6 +178,7 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
     // New VAT months; last year's Ashadh balance (after payments) waits to be confirmed.
     vatReconciliation: blank.vatReconciliation.map((m) => ({ ...m })),
     vatOpeningBalance: { amount: round2(-netVat), status: 'pending' },
+    vatOutstandingPayable: 0,
 
     daybook,
     taxSettings: { ...data.taxSettings, manualTaxProvision: 0, donationSec12: 0 },

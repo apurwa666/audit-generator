@@ -95,22 +95,24 @@ export function runAuditChecks(data: AuditData, report: CalculatedReport): Audit
   // 5. VAT position on the balance sheet vs what the VAT Rec leaves unpaid / receivable
   const hasVatActivity = vatSales > 0 || vatPurchases > 0;
   if (hasVatActivity && !data.currentAssets.useVatRegisterReceivable) {
-    const net = report.netVatPayableOrReceivableVatRec; // + payable, − receivable
-    const vatReceivableOnBs = data.currentAssets.vatReceivable || 0;
-    let ok = true;
-    let detail = 'VAT paid matches the VAT payable, and nothing is left on the balance sheet.';
-    if (net >= TOLERANCE) {
-      ok = false;
-      detail = `VAT Rec leaves ${rs(net)} payable after payments, but the balance sheet has no VAT payable. Record the payment or tick "Sync from VAT Table".`;
-    } else if (net <= -TOLERANCE) {
-      ok = !differs(vatReceivableOnBs, -net);
-      detail = ok
-        ? `VAT receivable ${rs(-net)} agrees with the VAT Rec.`
-        : `VAT Rec leaves ${rs(-net)} receivable, but the balance sheet shows ${rs(vatReceivableOnBs)}.`;
-    } else if (vatReceivableOnBs >= TOLERANCE) {
-      ok = false;
-      detail = `VAT Rec is fully settled, but the balance sheet shows VAT receivable of ${rs(vatReceivableOnBs)}.`;
-    }
+    // Year-end position incl. the outstanding payable: + payable, − receivable
+    const net = report.netVatPayableOrReceivableVatRec;
+    const expectedReceivable = Math.max(0, -net);
+    const expectedPayable = Math.max(0, net);
+    const receivableOnBs = report.vatReceivableCurrent;
+    const payableOnBs = report.vatPayableCurrent;
+    const ok = !differs(receivableOnBs, expectedReceivable) && !differs(payableOnBs, expectedPayable);
+    const vatRecSays =
+      net >= TOLERANCE
+        ? `VAT Rec leaves VAT payable of ${rs(net)}`
+        : net <= -TOLERANCE
+        ? `VAT Rec leaves VAT receivable of ${rs(-net)}`
+        : 'VAT Rec is fully settled';
+    const detail = ok
+      ? `${vatRecSays}, and the balance sheet agrees.`
+      : `${vatRecSays} (incl. outstanding payable), but the balance sheet shows VAT receivable ${rs(receivableOnBs)} and VAT payable ${rs(
+          payableOnBs
+        )}. Correct the figures or tick "Sync from VAT Table".`;
     add({
       id: 'vat-vs-balance-sheet',
       ok,
@@ -156,16 +158,23 @@ export function runAuditChecks(data: AuditData, report: CalculatedReport): Audit
     });
   }
 
-  // 8. Opening capital = last year's closing proprietor's fund
+  // 8. Opening capital = last year's closing proprietor's fund. With additional investment
+  // this year the two can legitimately differ, so no warning then.
   if (report.totalProprietorFundPrevious !== 0) {
     const openingCapital = data.capital.openingCapital || 0;
+    const additional = data.capital.additionalInvestment || 0;
+    const equal = !differs(openingCapital, report.totalProprietorFundPrevious);
     add({
       id: 'opening-capital',
-      ok: !differs(openingCapital, report.totalProprietorFundPrevious),
+      ok: equal || additional !== 0,
       severity: 'warning',
       title: 'सुरुको पूँजी = गत वर्षको अन्तिम पूँजी (Opening capital = last year closing capital)',
-      detail: !differs(openingCapital, report.totalProprietorFundPrevious)
+      detail: equal
         ? `Both are ${rs(openingCapital)}.`
+        : additional !== 0
+        ? `Opening capital ${rs(openingCapital)} differs from last year's closing capital ${rs(
+            report.totalProprietorFundPrevious
+          )}; accepted because of additional investment of ${rs(additional)}.`
         : `Opening capital ${rs(openingCapital)} vs last year's closing capital ${rs(report.totalProprietorFundPrevious)}.`,
       tab: 'balanceSheet',
     });

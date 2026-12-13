@@ -186,3 +186,34 @@
     }
   }
 }
+
+/*
+ * Wide entry grids (VAT Rec, fixed assets): amounts are shown grouped (15,00,000.00), so
+ * cells must not wrap and amount boxes need room; the table scrolls sideways instead.
+ */
+@media screen {
+  .audit-workspace .vat-grid tbody td:not([colspan]),
+  .audit-workspace .vat-grid tbody th,
+  .audit-workspace .vat-grid tfoot td,
+  .audit-workspace .fa-grid tbody td,
+  .audit-workspace .fa-grid tfoot td {
+    white-space: nowrap;
+  }
+  .audit-workspace .vat-grid input,
+  .audit-workspace .fa-grid input[inputmode='decimal'],
+  .audit-workspace .fa-grid input[type='number'] {
+    min-width: 8.5rem;
+  }
+  .audit-workspace .fa-grid input[aria-label^='Previous year depreciation rate'] {
+    min-width: 4.5rem;
+  }
+  .audit-workspace .fa-grid tbody td:nth-child(2) input {
+    min-width: 13rem;
+  }
+  .audit-workspace .fa-grid thead th:first-child {
+    white-space: nowrap;
+  }
+  .audit-workspace .fa-grid tbody select {
+    min-width: 12rem;
+  }
+}

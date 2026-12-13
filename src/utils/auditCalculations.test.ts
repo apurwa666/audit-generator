@@ -186,3 +186,40 @@ describe('previous-year comparatives', () => {
     expect(r.calculatedTaxLiabilityPrevious).toBe(0);
   });
 });
+
+describe('VAT year-end position with the outstanding payable', () => {
+  // Each month 3,900 payable, 3,000 paid → 10,800 payable after payments.
+  const base = () => {
+    const d = withVatMonths(makeBalancedAudit(), 80_000, 50_000, 3_000);
+    d.currentAssets.useVatRegisterReceivable = true;
+    return d;
+  };
+
+  it('adds the outstanding payable; a positive total is VAT payable', () => {
+    const d = base();
+    d.vatOutstandingPayable = 1_200;
+    const r = calculateAuditReport(d);
+    expect(r.vatPayableAfterPaymentsVatRec).toBeCloseTo(10_800, 2);
+    expect(r.netVatPayableOrReceivableVatRec).toBeCloseTo(12_000, 2);
+    expect(r.vatPayableCurrent).toBeCloseTo(12_000, 2);
+    expect(r.vatReceivableCurrent).toBe(0);
+  });
+
+  it('a negative outstanding payable can turn it into a VAT receivable', () => {
+    const d = base();
+    d.vatOutstandingPayable = -15_000;
+    const r = calculateAuditReport(d);
+    expect(r.vatReceivableCurrent).toBeCloseTo(4_200, 2);
+    expect(r.vatPayableCurrent).toBe(0);
+  });
+
+  it('uses the typed VAT payable when not synced, and counts last year’s payable', () => {
+    const d = makeBalancedAudit();
+    const before = calculateAuditReport(d);
+    d.currentLiabilities.vatPayable = 5_000;
+    d.currentLiabilities.previousYearVatPayable = 2_000;
+    const r = calculateAuditReport(d);
+    expect(r.totalCurrentLiabilitiesCurrent - before.totalCurrentLiabilitiesCurrent).toBeCloseTo(5_000, 2);
+    expect(r.totalCurrentLiabilitiesPrevious - before.totalCurrentLiabilitiesPrevious).toBeCloseTo(2_000, 2);
+  });
+});

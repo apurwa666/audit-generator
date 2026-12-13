@@ -9,7 +9,7 @@ import {
   getSuggestedVatOpening,
   vatOn,
 } from '../utils/auditCalculations';
-import { FileSpreadsheet, Percent, CheckCircle2, XCircle, ShoppingBag, ShoppingCart } from 'lucide-react';
+import { ArrowRight, FileSpreadsheet, Percent, CheckCircle2, Scale, XCircle, ShoppingBag, ShoppingCart } from 'lucide-react';
 import { NumberInput } from './NumberInput';
 import { uiScale } from '../utils/uiScale';
 
@@ -18,6 +18,10 @@ interface VatReconciliationSectionProps {
   report: CalculatedReport;
   onChange: (records: VatMonthRecord[]) => void;
   onOpeningChange: (opening: AuditData['vatOpeningBalance']) => void;
+  /** Outstanding payable (may be negative). */
+  onOutstandingChange: (amount: number) => void;
+  /** Turns on "Sync from VAT Table" on the balance sheet. */
+  onSyncBalanceSheet: () => void;
   fontSize: 'normal' | 'large' | 'xlarge';
 }
 
@@ -26,6 +30,8 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
   report,
   onChange,
   onOpeningChange,
+  onOutstandingChange,
+  onSyncBalanceSheet,
   fontSize,
 }) => {
   const records = data.vatReconciliation;
@@ -153,7 +159,7 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
         </div>
 
         <div className="max-h-[70vh] overflow-auto" onKeyDown={moveByEnter}>
-          <table className="w-full text-left border-collapse min-w-[1200px]">
+          <table className="vat-grid w-full text-left border-collapse min-w-[1700px]">
             {/* Header, total row and month column stay in view while scrolling */}
             <thead className="sticky top-0 z-20">
               {/* Row 1: Group Headers */}
@@ -443,6 +449,118 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
           </table>
         </div>
       </div>
+
+      {/* Year-end VAT position: payable after payments + outstanding payable → balance sheet */}
+      <section
+        aria-labelledby="vat-year-end-heading"
+        className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs"
+      >
+        <div className="flex items-center gap-3 mb-5">
+          <div className="p-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200">
+            <Scale className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h3 id="vat-year-end-heading" className="text-base sm:text-lg font-bold text-slate-900">
+              Year-end VAT Position (वर्षान्तको भ्याट स्थिति)
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Payable after payments + outstanding payable. A positive total is VAT payable, a negative total is VAT
+              receivable on the balance sheet.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-3">
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+            <div className="text-xs font-semibold text-slate-600">
+              VAT payable after payments (भुक्तानीपछि तिर्नुपर्ने)
+            </div>
+            <div
+              className="mt-2 font-mono text-lg font-bold text-slate-900"
+              title="Sales VAT − purchase VAT − confirmed Ashadh balance − VAT paid (+ thap/ghat)"
+            >
+              रु. {report.vatPayableAfterPaymentsVatRec < 0 ? `(${formatNPR(-report.vatPayableAfterPaymentsVatRec)})` : formatNPR(report.vatPayableAfterPaymentsVatRec)}
+            </div>
+            <div className="mt-1 text-[11px] text-slate-500">Brackets = credit (receivable)</div>
+          </div>
+
+          <div className="hidden lg:flex items-center text-2xl font-bold text-slate-400" aria-hidden="true">+</div>
+
+          <div className="rounded-xl bg-amber-50/60 border border-amber-200 p-4">
+            <label htmlFor="vat-outstanding-payable" className="block text-xs font-semibold text-amber-900">
+              Outstanding Payable (बाँकी तिर्नुपर्ने)
+            </label>
+            <NumberInput
+              id="vat-outstanding-payable"
+              value={data.vatOutstandingPayable}
+              onValueChange={onOutstandingChange}
+              allowNegative
+              placeholder="0.00"
+              aria-describedby="vat-outstanding-hint"
+              className="mt-2 w-full text-right bg-white border border-amber-300 rounded-lg font-mono font-bold text-slate-900 text-base py-2"
+            />
+            <div id="vat-outstanding-hint" className="mt-1 text-[11px] text-amber-900/80">
+              Negative (−) reduces the payable
+            </div>
+          </div>
+
+          <div className="hidden lg:flex items-center text-2xl font-bold text-slate-400" aria-hidden="true">=</div>
+
+          {(() => {
+            const net = report.netVatPayableOrReceivableVatRec;
+            const isPayable = net > 0.004;
+            const isReceivable = net < -0.004;
+            return (
+              <div
+                className={`rounded-xl border-2 p-4 ${
+                  isPayable ? 'border-rose-300 bg-rose-50' : isReceivable ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-slate-50'
+                }`}
+              >
+                <div className="text-xs font-semibold text-slate-700">
+                  {isPayable
+                    ? 'VAT Payable (भ्याट तिर्नुपर्ने)'
+                    : isReceivable
+                    ? 'VAT Receivable (भ्याट लिनुपर्ने)'
+                    : 'Settled (बाँकी छैन)'}
+                </div>
+                <div className={`mt-2 font-mono text-xl font-black ${isPayable ? 'text-rose-900' : isReceivable ? 'text-emerald-900' : 'text-slate-700'}`}>
+                  रु. {formatNPR(Math.abs(net))}
+                </div>
+                <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-600">
+                  <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                  {isPayable
+                    ? 'Balance sheet: current liabilities'
+                    : isReceivable
+                    ? 'Balance sheet: current assets'
+                    : 'Nothing goes to the balance sheet'}
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+          {data.currentAssets.useVatRegisterReceivable ? (
+            <span className="flex items-center gap-1.5 text-emerald-800">
+              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+              The balance sheet uses this figure ("Sync from VAT Table" is on).
+            </span>
+          ) : (
+            <>
+              <span className="text-amber-900">
+                The balance sheet uses its own typed VAT receivable / payable ("Sync from VAT Table" is off).
+              </span>
+              <button
+                type="button"
+                onClick={onSyncBalanceSheet}
+                className="rounded-lg bg-[#287b60] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#21694f]"
+              >
+                Use on balance sheet
+              </button>
+            </>
+          )}
+        </div>
+      </section>
 
       {/* Two Summary Cards Matching the Image */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

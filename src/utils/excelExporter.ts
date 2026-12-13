@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import { AuditData, CalculatedReport, DaybookEntry, DaybookMonthData } from '../types/audit';
 import { calculateAllDaybookMonths, calculateDaybook, getDefaultDaybookData, isDaybookEntryFilled } from './daybookCalculations';
-import { calculateFixedAssetAmounts, calculateVatRunningPayable, getConfirmedVatOpening, getFixedAssetAdditions, getSalesVat, getPurchaseVat } from './auditCalculations';
+import { calculateFixedAssetAmounts, calculateVatRunningPayable, getConfirmedVatOpening, getFixedAssetAdditions, getPreviousYearRate, getSalesVat, getPurchaseVat } from './auditCalculations';
 import { formatBsDateLong } from './nepaliDate';
 
 export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
@@ -37,7 +37,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['Cash & Bank Balance (नगद तथा बैंक मौज्दात)', '5', data.currentAssets.cashAndBank, data.currentAssets.previousYearCashAndBank],
     ['Closing Inventory / Stock (अन्तिम मौज्दात)', '6', data.trading.closingStock, data.trading.previousYearClosingStock],
     ['Sundry Debtors & Receivables (असामीहरु)', '7', data.currentAssets.sundryDebtors, data.currentAssets.previousYearSundryDebtors],
-    ['VAT Receivable (लिनुपर्ने भ्याट)', '8', data.currentAssets.vatReceivable, data.currentAssets.previousYearVatReceivable],
+    ['VAT Receivable (लिनुपर्ने भ्याट)', '8', report.vatReceivableCurrent, data.currentAssets.previousYearVatReceivable],
     ['Advance Income Tax (अग्रिम आयकर)', '8', data.currentAssets.advanceIncomeTax, data.currentAssets.previousYearAdvanceIncomeTax],
     ['Loans & Advances / Deposit (धरौटी तथा पेश्की)', '8', data.currentAssets.loansAndAdvances, data.currentAssets.previousYearLoansAndAdvances],
     ['Total Current Assets (A)', '', report.totalCurrentAssetsCurrent, report.totalCurrentAssetsPrevious],
@@ -52,6 +52,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['Salary TDS Payable (पारिश्रमिक कर TDS)', '9', data.currentLiabilities.salaryTdsPayable, data.currentLiabilities.previousYearSalaryTdsPayable],
     ['Interest Payable (तिर्न बाँकी ब्याज)', '9', data.currentLiabilities.interestPayable, data.currentLiabilities.previousYearInterestPayable],
     ['Other Payables / Proprietor A/C', '9', data.currentLiabilities.otherPayables, data.currentLiabilities.previousYearOtherPayables],
+    ['VAT Payable (भ्याट तिर्नुपर्ने)', '9', report.vatPayableCurrent, report.vatPayablePrevious],
     ['Provision for Income Tax (आयकर व्यवस्था)', '10', report.calculatedTaxLiabilityCurrent, report.calculatedTaxLiabilityPrevious],
     ['Total Current Liabilities (B)', '', report.totalCurrentLiabilitiesCurrent, report.totalCurrentLiabilitiesPrevious],
     [''],
@@ -172,7 +173,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['SCHEDULE 4: FIXED ASSETS & DEPRECIATION (स्थिर सम्पत्ति तथा ह्रासकट्टी विवरण)'],
     [`Under Income Tax Act, 2058 (आयकर ऐन, २०५८ बमोजिम) as at ${periodEnd}`],
     [''],
-    ['Particulars (विवरण)', 'Block (वर्ग)', 'Opening Balance (सुरु मौज्दात)', 'Additions (थप)', 'Disposals (बिक्री/कट्टी)', 'Total for Depreciation', 'Rate %', 'Depreciation Amount (ह्रासकट्टी)', 'Net Block / Closing Balance (खुद मौज्दात)'],
+    ['Particulars (विवरण)', 'Block (वर्ग)', 'Opening Balance (सुरु मौज्दात)', 'Additions (थप)', 'Disposals (बिक्री/कट्टी)', 'Total for Depreciation', 'Rate %', 'Prev. Year Rate %', 'Depreciation Amount (ह्रासकट्टी)', 'Net Block / Closing Balance (खुद मौज्दात)'],
   ];
 
   data.fixedAssets.forEach(fa => {
@@ -189,6 +190,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
       fa.disposalsDuringYear as any,
       forDepr as any,
       `${fa.ratePercent}%` as any,
+      `${getPreviousYearRate(fa)}%` as any,
       deprAmt as any,
       net as any
     ]);
@@ -199,6 +201,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     data.fixedAssets.reduce((s, a) => s + a.openingBalance, 0) as any,
     data.fixedAssets.reduce((s, a) => s + getFixedAssetAdditions(a), 0) as any,
     data.fixedAssets.reduce((s, a) => s + a.disposalsDuringYear, 0) as any,
+    '' as any,
     '' as any,
     '' as any,
     report.totalDepreciationCurrent as any,
@@ -275,7 +278,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['Sundry Debtors (ग्राहकहरु)', data.currentAssets.sundryDebtors, data.currentAssets.previousYearSundryDebtors],
     [''],
     ['SCHEDULE 8: ADVANCES & DEPOSITS (पेश्की तथा धरौटी)'],
-    ['VAT Receivable', data.currentAssets.vatReceivable, data.currentAssets.previousYearVatReceivable],
+    ['VAT Receivable', report.vatReceivableCurrent, data.currentAssets.previousYearVatReceivable],
     ['Advance Income Tax', data.currentAssets.advanceIncomeTax, data.currentAssets.previousYearAdvanceIncomeTax],
     ['Loans, Advances & Security Deposits', data.currentAssets.loansAndAdvances, data.currentAssets.previousYearLoansAndAdvances],
     [''],
@@ -289,6 +292,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['Salary TDS Payable', data.currentLiabilities.salaryTdsPayable, data.currentLiabilities.previousYearSalaryTdsPayable],
     ['Interest Payable', data.currentLiabilities.interestPayable, data.currentLiabilities.previousYearInterestPayable],
     ['Other Payables / Proprietor Account', data.currentLiabilities.otherPayables, data.currentLiabilities.previousYearOtherPayables],
+    ['VAT Payable', report.vatPayableCurrent, report.vatPayablePrevious],
     ['Provision for Income Tax', report.calculatedTaxLiabilityCurrent, report.calculatedTaxLiabilityPrevious],
     ['Total Current Liabilities', report.totalCurrentLiabilitiesCurrent, report.totalCurrentLiabilitiesPrevious],
     [''],
