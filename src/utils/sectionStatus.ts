@@ -43,13 +43,15 @@ function hasEntries(tab: AuditTab, data: AuditData, report: CalculatedReport): b
       return report.totalAssetsPrevious !== 0 || report.totalLiabilitiesAndEquityPrevious !== 0 || any(data.trading.previousYearSales);
     case 'vat':
       return data.vatReconciliation.some((m) => any(m.taxableSales, m.taxablePurchase, m.discountedSales, m.discountedPurchase));
+    case 'cashFlow':
+      return Object.values(data.cashFlowInputs ?? {}).some((v) => (v || 0) !== 0);
     case 'tax':
     case 'report':
       return report.totalIncomeCurrent !== 0;
   }
 }
 
-const OPTIONAL: AuditTab[] = ['daybook', 'previousYear'];
+const OPTIONAL: AuditTab[] = ['daybook', 'previousYear', 'cashFlow'];
 
 export function getSectionStatuses(
   tabs: AuditTab[],

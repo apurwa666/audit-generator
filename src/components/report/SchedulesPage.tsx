@@ -127,20 +127,13 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentAssets.previousYearAdvanceIncomeTax)}</td>
                   </tr>
                 )}
-                {data.currentAssets.loansAndAdvances > 0 && (
-                  <tr>
-                    <td className="py-1 px-3 border-r border-slate-700 font-sans">Loans, Advances & Security Deposits</td>
-                    <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentAssets.loansAndAdvances)}</td>
-                    <td className="py-1 px-3 text-right">{formatNPR(data.currentAssets.previousYearLoansAndAdvances)}</td>
-                  </tr>
-                )}
                 <tr className="bg-slate-100 font-bold">
                   <td className="py-1 px-3 border-r border-slate-700 font-sans">Total Debtors & Receivables</td>
                   <td className="py-1 px-3 text-right border-r border-slate-700">
-                    {formatNPR((data.currentAssets.sundryDebtors || 0) + report.vatReceivableCurrent + (data.currentAssets.advanceIncomeTax || 0) + (data.currentAssets.loansAndAdvances || 0))}
+                    {formatNPR(report.totalReceivablesCurrent)}
                   </td>
                   <td className="py-1 px-3 text-right">
-                    {formatNPR(data.currentAssets.previousYearSundryDebtors + data.currentAssets.previousYearVatReceivable + data.currentAssets.previousYearAdvanceIncomeTax + data.currentAssets.previousYearLoansAndAdvances)}
+                    {formatNPR(report.totalReceivablesPrevious)}
                   </td>
                 </tr>
               </tbody>
@@ -150,7 +143,7 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
           {/* Schedule 6: Sundry Creditors & Other Payable */}
           <div>
             <h4 className="font-bold text-slate-900 border-b border-slate-700 pb-1 mb-1">
-              Schedule 6: Sundry Creditors, Payables & Provisions (साहुहरु तथा अन्य दायित्वहरू)
+              Schedule 6: Sundry Creditors & Other Payables (साहुहरु तथा अन्य दायित्वहरू)
             </h4>
             <table className="w-full border border-slate-700 font-mono">
               <tbody>
@@ -222,24 +215,37 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
                     <td className="py-1 px-3 text-right">{formatNPR(report.vatPayablePrevious)}</td>
                   </tr>
                 )}
-                <tr>
-                  <td className="py-1 px-3 border-r border-slate-700 font-sans">Provision for Income Tax (आयकर व्यवस्था)</td>
-                  <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(report.calculatedTaxLiabilityCurrent)}</td>
-                  <td className="py-1 px-3 text-right">{formatNPR(report.calculatedTaxLiabilityPrevious)}</td>
-                </tr>
                 <tr className="bg-slate-100 font-bold">
-                  <td className="py-1 px-3 border-r border-slate-700 font-sans">Total Current Liabilities & Provisions</td>
-                  <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(report.totalCurrentLiabilitiesCurrent)}</td>
-                  <td className="py-1 px-3 text-right">{formatNPR(report.totalCurrentLiabilitiesPrevious)}</td>
+                  <td className="py-1 px-3 border-r border-slate-700 font-sans">Total Accounts Payables & Provisions</td>
+                  <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(report.totalPayablesCurrent)}</td>
+                  <td className="py-1 px-3 text-right">{formatNPR(report.totalPayablesPrevious)}</td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          {/* Schedule 7 (Direct Expenses): Trading Account */}
+          {/* Schedule 6 (P&L): Sales */}
+          <div>
+            <h4 className="font-bold text-slate-900 border-b border-slate-700 pb-1 mb-1">Schedule 6: Sales (बिक्री)</h4>
+            <table className="w-full border border-slate-700 font-mono">
+              <tbody>
+                <tr>
+                  <td className="py-1 px-3 border-r border-slate-700 font-sans">Sales (बिक्री आम्दानी)</td>
+                  <td className="py-1 px-3 text-right border-r border-slate-700 w-36">{formatNPR(report.salesCurrent)}</td>
+                  <td className="py-1 px-3 text-right w-36">{formatNPR(report.salesPrevious)}</td>
+                </tr>
+                <tr className="bg-slate-100 font-bold">
+                  <td className="py-1 px-3 border-r border-slate-700 font-sans">Total</td>
+                  <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(report.salesCurrent)}</td>
+                  <td className="py-1 px-3 text-right">{formatNPR(report.salesPrevious)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          {/* Schedule 6 (P&L): Direct Expenses / Trading Account */}
           <div>
             <h4 className="font-bold text-slate-900 border-b border-slate-700 pb-1 mb-1">
-              Schedule 7: Direct Expenses (खरिद तथा प्रत्यक्ष खर्च विवरण)
+              Schedule 6: Direct Expenses (खरिद तथा प्रत्यक्ष खर्च विवरण)
             </h4>
             <table className="w-full border border-slate-700 font-mono">
               <tbody>
@@ -281,10 +287,10 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
             </table>
           </div>
 
-          {/* Schedule 8: Administrative Expenses */}
+          {/* Schedule 7: Administrative Expenses */}
           <div>
             <h4 className="font-bold text-slate-900 border-b border-slate-700 pb-1 mb-1">
-              Schedule 8: Administrative Expenses (प्रशासनिक खर्चहरु)
+              Schedule 7: Administrative Expenses (प्रशासनिक खर्चहरु)
             </h4>
             <table className="w-full border border-slate-700 font-mono">
               <tbody>

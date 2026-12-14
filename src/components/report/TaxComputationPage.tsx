@@ -83,10 +83,10 @@ export const TaxComputationPage: React.FC<ReportPageProps> = ({ data, report, cu
                 TAXABLE INCOME FROM BUSINESS (करयोग्य व्यवसाय आय)
               </td>
               <td className="py-2 px-3 text-right border-r border-slate-800 font-bold">
-                {formatNPR(report.profitBeforeTaxCurrent)}
+                {formatNPR(report.profitForTheYearCurrent)}
               </td>
               <td className="py-2 px-3 text-right border-r border-slate-800 font-extrabold text-slate-950">
-                {formatNPR(Math.max(0, report.profitBeforeTaxCurrent + (data.finance.disallowedInterestSec14 || 0) - (data.taxSettings.donationSec12 || 0)))}
+                {formatNPR(Math.max(0, report.profitForTheYearCurrent + (data.finance.disallowedInterestSec14 || 0) - (data.taxSettings.donationSec12 || 0)))}
               </td>
               <td className="py-2 px-3 text-left font-sans font-semibold">Assessable Profit</td>
             </tr>

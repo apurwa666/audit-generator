@@ -187,7 +187,7 @@ describe('previous-year comparatives', () => {
     data.fixedAssets[0].previousYearDepreciation = 50_000;
     const r = calculateAuditReport(data);
     expect(r.totalFixedAssetsNetBlockPrevious).toBe(200_000);
-    expect(getPreviousYearFixedAssetAmounts(data.fixedAssets[0])).toEqual({ depreciationBase: 250_000, depreciation: 50_000, netBookValue: 200_000 });
+    expect(getPreviousYearFixedAssetAmounts(data.fixedAssets[0])).toEqual({ depreciationBase: 250_000, depreciation: 50_000, netBookValue: 200_000, ratePercent: 20 });
   });
 
   it('treats a missing previousYear block (older saves) as zero', () => {

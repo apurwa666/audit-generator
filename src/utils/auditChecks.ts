@@ -235,6 +235,25 @@ export function runAuditChecks(data: AuditData, report: CalculatedReport): Audit
     }
   }
 
+  // 14. Cash flow statement ends at the balance-sheet cash (only once the balance sheet itself balances)
+  const cashFlowCheck = (id: string, label: string, y: CalculatedReport['cashFlow']['current']) =>
+    add({
+      id,
+      ok: y.isReconciled,
+      severity: 'warning',
+      title: `नगद प्रवाह मिलेको (Cash flow, ${label}, ends at the balance-sheet cash)`,
+      detail: y.isReconciled
+        ? `Closing cash ${rs(y.closingCash)} equals the cash on the balance sheet.`
+        : `The cash flow ends at ${rs(y.closingCash)} but the balance sheet shows ${rs(y.balanceSheetCash)}: difference ${rs(
+            y.difference
+          )}. Check tax paid and the other figures on the Cash Flow tab.`,
+      tab: 'cashFlow',
+    });
+  if (report.isBalancedCurrent) cashFlowCheck('cash-flow-current', 'this year', report.cashFlow.current);
+  const cf = data.cashFlowInputs ?? {};
+  const hasPreviousCashFlow = (Object.keys(cf) as (keyof typeof cf)[]).some((k) => k.startsWith('previousYear') && (cf[k] || 0) !== 0);
+  if (hasPreviousCashFlow) cashFlowCheck('cash-flow-previous', 'previous year', report.cashFlow.previous);
+
   // 13. Cost of goods sold can't be negative
   if (report.cogsCurrent < 0) {
     add({

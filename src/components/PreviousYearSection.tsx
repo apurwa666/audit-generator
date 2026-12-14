@@ -56,6 +56,14 @@ export const PreviousYearSection: React.FC<PreviousYearSectionProps> = ({ data, 
     { id: 'py-misc-income', label: 'Miscellaneous Income (अन्य आम्दानी)', value: data.otherIncome.previousYearMiscellaneousIncome, set: otherIncome('previousYearMiscellaneousIncome') },
     { id: 'py-interest', label: 'Interest on Loan (ऋणको ब्याज)', value: data.finance.previousYearInterestOnLoan, set: finance('previousYearInterestOnLoan') },
     { id: 'py-bank-charges', label: 'Bank Charges (बैंक शुल्क)', value: data.finance.previousYearBankCharges, set: finance('previousYearBankCharges') },
+    {
+      id: 'py-loss-adjustment',
+      label: 'Loss Adjustment of Previous Year (नोक्सानी समायोजन)',
+      value: data.priorYearLossAdjustment?.previousYear,
+      set: (v) => onChange({ priorYearLossAdjustment: { current: data.priorYearLossAdjustment?.current || 0, previousYear: v } }),
+      allowNegative: true,
+      hint: 'Deducted after profit before tax',
+    },
     { id: 'py-tax', label: 'Income Tax Provision (आयकर व्यवस्था)', value: previousYear.taxProvision, set: prev('taxProvision'), hint: 'Also shown under current liabilities' },
   ];
 

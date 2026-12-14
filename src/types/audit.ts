@@ -69,6 +69,33 @@ export interface AdminExpenseItem {
   previousYear: number;
 }
 
+/**
+ * Cash flow figures the app cannot work out from the balance sheet. Amounts are signed as
+ * they appear in the statement (+ cash in, − cash out), except the tax paid and the previous
+ * year's purchase / sale of fixed assets, which are typed as positive amounts.
+ */
+export interface CashFlowInputs {
+  otherCurrentAssetsChange?: number; // Increase/Decrease in other current assets
+  previousYearOtherCurrentAssetsChange?: number;
+  taxPaid?: number; // Tax Paid
+  previousYearTaxPaid?: number;
+  loansChange?: number; // Investing: Increase/Decrease in Loans
+  previousYearLoansChange?: number;
+  depositsChange?: number; // Investing: Increase/Decrease in Deposits
+  previousYearDepositsChange?: number;
+  investment?: number; // Investing: Investment
+  previousYearInvestment?: number;
+  /** Previous year only: this year's are calculated from the balance sheet. */
+  previousYearCurrentAssetsChange?: number;
+  previousYearCurrentLiabilitiesChange?: number;
+  previousYearPurchaseOfFixedAssets?: number;
+  previousYearSaleOfFixedAssets?: number;
+  previousYearCapitalChange?: number; // Financing: Proprietor's capital increase/(decrease); defaults to additional investment
+  previousYearLoanChange?: number; // Financing: Loan increase/(decrease)
+  /** Cash and bank at the start of the previous year (the year before last's closing). */
+  previousYearOpeningCash?: number;
+}
+
 export interface AuditData {
   auditTemplateType?: 'D2' | 'D3';
   auditor: AuditorProfile;
@@ -204,6 +231,15 @@ export interface AuditData {
     drawings: number; // अघिल्लो वर्षको निजी खर्च
   };
 
+  /** "Loss Adjustment of Previous Year": deducted from profit before tax to give profit for the year. */
+  priorYearLossAdjustment?: {
+    current: number;
+    previousYear: number;
+  };
+
+  /** Cash flow statement figures that have to be typed in. */
+  cashFlowInputs?: CashFlowInputs;
+
   // Daily Transaction Daybook (Aligned with Nepal Government Framework)
   daybook?: DaybookData;
 
@@ -235,6 +271,8 @@ export interface CalculatedReport {
   grossProfitMarginPercent: number;
 
   // P&L
+  salesCurrent: number;
+  salesPrevious: number;
   totalIncomeCurrent: number;
   totalIncomePrevious: number;
   totalAdminExpensesCurrent: number;
@@ -247,6 +285,12 @@ export interface CalculatedReport {
   totalInterestAndChargesPrevious: number;
   profitBeforeTaxCurrent: number;
   profitBeforeTaxPrevious: number;
+
+  /** Loss Adjustment of Previous Year, and profit for the year after it (before tax). */
+  lossAdjustmentCurrent: number;
+  lossAdjustmentPrevious: number;
+  profitForTheYearCurrent: number;
+  profitForTheYearPrevious: number;
 
   // Tax
   calculatedTaxLiabilityCurrent: number;
@@ -280,6 +324,12 @@ export interface CalculatedReport {
   totalCurrentLiabilitiesPrevious: number;
   netCurrentAssetsCurrent: number;
   netCurrentAssetsPrevious: number;
+  /** Schedule 5 total: debtors + VAT receivable + advance income tax (Debtors on the balance sheet). */
+  totalReceivablesCurrent: number;
+  totalReceivablesPrevious: number;
+  /** Schedule 6 total: current liabilities other than the provision for tax. */
+  totalPayablesCurrent: number;
+  totalPayablesPrevious: number;
 
   // Non-Current Liabilities
   totalNonCurrentLiabilitiesCurrent: number;
@@ -326,7 +376,38 @@ export interface CalculatedReport {
     openingCash: number;
     closingCash: number;
     isCashReconciled: boolean;
+    current: CashFlowYear;
+    previous: CashFlowYear;
   };
+}
+
+/** One column of the cash flow statement. Every figure is signed as a cash effect. */
+export interface CashFlowYear {
+  profitBeforeTax: number;
+  depreciation: number;
+  beforeWorkingCapital: number;
+  currentAssetsChange: number;
+  currentLiabilitiesChange: number;
+  otherCurrentAssetsChange: number;
+  workingCapitalTotal: number;
+  taxPaid: number; // negative
+  operating: number; // (A)
+  purchaseOfFixedAssets: number; // negative
+  saleOfFixedAssets: number;
+  loansChange: number;
+  depositsChange: number;
+  investment: number;
+  investing: number; // (B)
+  capitalChange: number;
+  loanChange: number;
+  withdrawals: number; // negative
+  financing: number; // (C)
+  totalCashFlow: number; // A + B + C
+  openingCash: number;
+  closingCash: number; // opening + total
+  balanceSheetCash: number;
+  difference: number; // closingCash − balanceSheetCash
+  isReconciled: boolean;
 }
 
 export type VatTdsType = 'none' | 'vat' | 'tds';
@@ -392,4 +473,5 @@ export type AuditTab =
   | 'previousYear'
   | 'vat'
   | 'tax'
+  | 'cashFlow'
   | 'report';

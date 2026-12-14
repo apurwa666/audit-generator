@@ -180,6 +180,23 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
     vatOpeningBalance: { amount: round2(-netVat), status: 'pending' },
     vatOutstandingPayable: 0,
 
+    // This year's loss adjustment and cash flow become the previous-year column.
+    priorYearLossAdjustment: { current: 0, previousYear: data.priorYearLossAdjustment?.current || 0 },
+    cashFlowInputs: {
+      previousYearCurrentAssetsChange: round2(report.cashFlow.current.currentAssetsChange),
+      previousYearCurrentLiabilitiesChange: round2(report.cashFlow.current.currentLiabilitiesChange),
+      previousYearOtherCurrentAssetsChange: round2(report.cashFlow.current.otherCurrentAssetsChange),
+      previousYearTaxPaid: round2(-report.cashFlow.current.taxPaid),
+      previousYearPurchaseOfFixedAssets: round2(-report.cashFlow.current.purchaseOfFixedAssets),
+      previousYearSaleOfFixedAssets: round2(report.cashFlow.current.saleOfFixedAssets),
+      previousYearLoansChange: round2(report.cashFlow.current.loansChange),
+      previousYearDepositsChange: round2(report.cashFlow.current.depositsChange),
+      previousYearInvestment: round2(report.cashFlow.current.investment),
+      previousYearCapitalChange: round2(report.cashFlow.current.capitalChange),
+      previousYearLoanChange: round2(report.cashFlow.current.loanChange),
+      previousYearOpeningCash: round2(report.cashFlow.current.openingCash),
+    },
+
     daybook,
     taxSettings: { ...data.taxSettings, manualTaxProvision: 0, donationSec12: 0 },
   };

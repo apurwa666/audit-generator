@@ -82,10 +82,14 @@ export const BalanceSheetPage: React.FC<ReportPageProps> = ({ data, report, curr
               </td>
             </tr>
             <tr>
-              <td className="py-1 px-3 border-r border-slate-800 font-sans">
-                Fixed Assets Net Block (स्थिर सम्पत्ति खुद मौज्दात)
-              </td>
+              <td className="py-1 px-3 border-r border-slate-800 font-sans">Fixed Assets (स्थिर सम्पत्ति)</td>
               <td className="py-1 px-2 text-center border-r border-slate-800 font-sans">3</td>
+              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.totalFixedAssetsNetBlockCurrent)}</td>
+              <td className="py-1 px-3 text-right">{formatNPR(report.totalFixedAssetsNetBlockPrevious)}</td>
+            </tr>
+            <tr className="bg-slate-50 font-bold">
+              <td className="py-1 px-3 border-r border-slate-800 font-sans">Net Block (खुद मौज्दात)</td>
+              <td className="py-1 px-2 text-center border-r border-slate-800"></td>
               <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.totalFixedAssetsNetBlockCurrent)}</td>
               <td className="py-1 px-3 text-right">{formatNPR(report.totalFixedAssetsNetBlockPrevious)}</td>
             </tr>
@@ -109,27 +113,17 @@ export const BalanceSheetPage: React.FC<ReportPageProps> = ({ data, report, curr
               <td className="py-1 px-3 text-right">{formatNPR(data.trading.previousYearClosingStock)}</td>
             </tr>
             <tr>
-              <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Debtors & Receivables (असामीहरु)</td>
+              <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Debtors (असामी तथा पाउनुपर्ने)</td>
               <td className="py-1 px-2 text-center border-r border-slate-800 font-sans">5</td>
-              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(data.currentAssets.sundryDebtors)}</td>
-              <td className="py-1 px-3 text-right">{formatNPR(data.currentAssets.previousYearSundryDebtors)}</td>
+              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.totalReceivablesCurrent)}</td>
+              <td className="py-1 px-3 text-right">{formatNPR(report.totalReceivablesPrevious)}</td>
             </tr>
-            {(report.vatReceivableCurrent > 0 || (data.currentAssets.previousYearVatReceivable || 0) !== 0) && (
-              <tr>
-                <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">VAT Receivable (लिनुपर्ने भ्याट)</td>
-                <td className="py-1 px-2 text-center border-r border-slate-800 font-sans"></td>
-                <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.vatReceivableCurrent)}</td>
-                <td className="py-1 px-3 text-right">{formatNPR(data.currentAssets.previousYearVatReceivable)}</td>
-              </tr>
-            )}
-            {data.currentAssets.advanceIncomeTax > 0 && (
-              <tr>
-                <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Advance Income Tax (अग्रिम आयकर)</td>
-                <td className="py-1 px-2 text-center border-r border-slate-800 font-sans"></td>
-                <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(data.currentAssets.advanceIncomeTax)}</td>
-                <td className="py-1 px-3 text-right">{formatNPR(data.currentAssets.previousYearAdvanceIncomeTax)}</td>
-              </tr>
-            )}
+            <tr>
+              <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Loan & Advance (पेश्की तथा धरौटी)</td>
+              <td className="py-1 px-2 text-center border-r border-slate-800 font-sans"></td>
+              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(data.currentAssets.loansAndAdvances)}</td>
+              <td className="py-1 px-3 text-right">{formatNPR(data.currentAssets.previousYearLoansAndAdvances)}</td>
+            </tr>
             <tr className="bg-slate-50 font-bold">
               <td className="py-1 px-3 border-r border-slate-800 font-sans">Total Current Assets (A)</td>
               <td className="py-1 px-2 text-center border-r border-slate-800"></td>
@@ -144,10 +138,16 @@ export const BalanceSheetPage: React.FC<ReportPageProps> = ({ data, report, curr
               </td>
             </tr>
             <tr>
-              <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Accounts Payable & Provisions</td>
+              <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Accounts Payables & Provisions (साहु तथा तिर्नुपर्ने)</td>
               <td className="py-1 px-2 text-center border-r border-slate-800 font-sans">6</td>
-              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.totalCurrentLiabilitiesCurrent)}</td>
-              <td className="py-1 px-3 text-right">{formatNPR(report.totalCurrentLiabilitiesPrevious)}</td>
+              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.totalPayablesCurrent)}</td>
+              <td className="py-1 px-3 text-right">{formatNPR(report.totalPayablesPrevious)}</td>
+            </tr>
+            <tr>
+              <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Provision for Tax (आयकर व्यवस्था)</td>
+              <td className="py-1 px-2 text-center border-r border-slate-800 font-sans"></td>
+              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.calculatedTaxLiabilityCurrent)}</td>
+              <td className="py-1 px-3 text-right">{formatNPR(report.calculatedTaxLiabilityPrevious)}</td>
             </tr>
             <tr className="bg-slate-50 font-bold">
               <td className="py-1 px-3 border-r border-slate-800 font-sans">Total Current Liabilities (B)</td>

@@ -1,4 +1,4 @@
-import { AuditData, CalculatedReport, FixedAssetItem, VatMonthRecord } from '../types/audit';
+import { AuditData, CalculatedReport, CashFlowYear, FixedAssetItem, VatMonthRecord } from '../types/audit';
 
 export interface FixedAssetCalculation {
   additions: number;
@@ -23,7 +23,12 @@ export function getFixedAssetAdditions(asset: AuditData['fixedAssets'][number]):
 export function getPreviousYearFixedAssetAmounts(asset: FixedAssetItem) {
   const netBookValue = asset.openingBalance || 0;
   const depreciation = asset.previousYearDepreciation || 0;
-  return { depreciationBase: netBookValue + depreciation, depreciation, netBookValue };
+  const depreciationBase = netBookValue + depreciation;
+  // Last year's rate, worked out from the typed depreciation (null when there is nothing to show).
+  const ratePercent = depreciationBase > 0 && depreciation > 0
+    ? Math.round((depreciation / depreciationBase) * 10000) / 100
+    : null;
+  return { depreciationBase, depreciation, netBookValue, ratePercent };
 }
 
 export function calculateFixedAssetAmounts(
@@ -194,13 +199,19 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const profitBeforeTaxCurrent = operatingProfitCurrent - totalDepreciationCurrent - totalInterestAndChargesCurrent;
   const profitBeforeTaxPrevious = operatingProfitPrevious - totalDepreciationPrevious - totalInterestAndChargesPrevious;
 
+  // Loss Adjustment of Previous Year, then profit for the year (tax is worked out on this).
+  const lossAdjustmentCurrent = data.priorYearLossAdjustment?.current || 0;
+  const lossAdjustmentPrevious = data.priorYearLossAdjustment?.previousYear || 0;
+  const profitForTheYearCurrent = profitBeforeTaxCurrent - lossAdjustmentCurrent;
+  const profitForTheYearPrevious = profitBeforeTaxPrevious - lossAdjustmentPrevious;
+
   // 5. Income Tax Calculation (Schedule 8 / Nepal Income Tax Act 2058)
   let calculatedTaxLiabilityCurrent = 0;
   // Last year's tax was computed under last year's rules; use the provision actually made.
   const calculatedTaxLiabilityPrevious = data.previousYear?.taxProvision || 0;
 
   // Taxable business income can include Section 14 disallowed interest adjustment
-  const taxableBusinessIncome = Math.max(0, profitBeforeTaxCurrent + (data.finance.disallowedInterestSec14 || 0) - (data.taxSettings.donationSec12 || 0));
+  const taxableBusinessIncome = Math.max(0, profitForTheYearCurrent + (data.finance.disallowedInterestSec14 || 0) - (data.taxSettings.donationSec12 || 0));
 
   if (data.taxSettings.taxRateType === 'manual') {
     calculatedTaxLiabilityCurrent = data.taxSettings.manualTaxProvision || 0;
@@ -276,8 +287,8 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const netTaxPayableOrRefundableCurrent = calculatedTaxLiabilityCurrent - advanceTaxPaidCurrent;
 
   // 6. Net Profit After Tax
-  const netProfitAfterTaxCurrent = profitBeforeTaxCurrent - calculatedTaxLiabilityCurrent;
-  const netProfitAfterTaxPrevious = profitBeforeTaxPrevious - calculatedTaxLiabilityPrevious;
+  const netProfitAfterTaxCurrent = profitForTheYearCurrent - calculatedTaxLiabilityCurrent;
+  const netProfitAfterTaxPrevious = profitForTheYearPrevious - calculatedTaxLiabilityPrevious;
 
   // 7. Reserves & Surplus (Schedule 2)
   const closingReservesAndSurplusCurrent =
@@ -358,6 +369,16 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     vatPayablePrevious +
     calculatedTaxLiabilityPrevious;
 
+  // Schedule 5 (Debtors on the balance sheet) and Schedule 6 (payables, without the tax provision).
+  const totalReceivablesCurrent =
+    (data.currentAssets.sundryDebtors || 0) + effectiveVatReceivable + (data.currentAssets.advanceIncomeTax || 0);
+  const totalReceivablesPrevious =
+    (data.currentAssets.previousYearSundryDebtors || 0) +
+    (data.currentAssets.previousYearVatReceivable || 0) +
+    (data.currentAssets.previousYearAdvanceIncomeTax || 0);
+  const totalPayablesCurrent = totalCurrentLiabilitiesCurrent - calculatedTaxLiabilityCurrent;
+  const totalPayablesPrevious = totalCurrentLiabilitiesPrevious - calculatedTaxLiabilityPrevious;
+
   const netCurrentAssetsCurrent = totalCurrentAssetsCurrent - totalCurrentLiabilitiesCurrent;
   const netCurrentAssetsPrevious = totalCurrentAssetsPrevious - totalCurrentLiabilitiesPrevious;
 
@@ -388,30 +409,113 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const isBalancedCurrent = diffCurrent < 1.0; // within 1 rupee rounding
   const isBalancedPrevious = diffPrevious < 1.0;
 
-  // 13. Cash Flow Statement Calculation
-  // Operating: Net Profit + Depr + delta WC
-  const changeInCurrentAssets = totalCurrentAssetsPrevious - totalCurrentAssetsCurrent;
-  const changeInCurrentLiabilities = totalCurrentLiabilitiesCurrent - totalCurrentLiabilitiesPrevious;
-  const workingCapitalChange = changeInCurrentAssets + changeInCurrentLiabilities;
-
-  const cashFromOperations = profitBeforeTaxCurrent + totalDepreciationCurrent + workingCapitalChange - calculatedTaxLiabilityCurrent;
-
-  // Investing: purchase/sales of fixed assets
+  // 13. Cash Flow Statement Calculation (indirect method)
+  // This year comes from the balance sheet; the previous year's changes are typed on the Cash Flow tab.
+  // Cash is left out of the current-assets change, and the tax provision out of the liabilities change
+  // (tax is shown as "Tax Paid"). The bank overdraft stays in the liabilities change.
+  const cf = data.cashFlowInputs ?? {};
   const totalFixedAssetAdditions = data.fixedAssets.reduce((sum, asset) => sum + getFixedAssetAdditions(asset), 0);
   const totalFixedAssetDisposals = data.fixedAssets.reduce((sum, a) => sum + (a.disposalsDuringYear || 0), 0);
-  const cashFromInvesting = totalFixedAssetDisposals - totalFixedAssetAdditions;
 
-  // Financing: capital additions, loans, drawings
-  const changeInLoans = (data.nonCurrentLiabilities.longTermBankLoans - data.nonCurrentLiabilities.previousYearLongTermBankLoans) +
-    (data.currentLiabilities.bankOverdraft - data.currentLiabilities.previousYearBankOverdraft);
-  const capitalInjected = data.capital.additionalInvestment || 0;
-  const drawingsTaken = data.capital.withdrawalsDrawings || 0;
-  const cashFromFinancing = capitalInjected + changeInLoans - drawingsTaken;
+  const cashCurrent = data.currentAssets.cashAndBank || 0;
+  const cashPrevious = data.currentAssets.previousYearCashAndBank || 0;
 
-  const netChangeInCash = cashFromOperations + cashFromInvesting + cashFromFinancing;
-  const openingCash = data.currentAssets.previousYearCashAndBank || 0;
-  const closingCash = data.currentAssets.cashAndBank || 0;
-  const isCashReconciled = Math.abs((openingCash + netChangeInCash) - closingCash) < 2.0;
+  const buildCashFlowYear = (y: {
+    profitBeforeTax: number;
+    depreciation: number;
+    currentAssetsChange: number;
+    currentLiabilitiesChange: number;
+    otherCurrentAssetsChange: number;
+    taxPaid: number;
+    purchaseOfFixedAssets: number;
+    saleOfFixedAssets: number;
+    loansChange: number;
+    depositsChange: number;
+    investment: number;
+    capitalChange: number;
+    loanChange: number;
+    withdrawals: number;
+    openingCash: number;
+    balanceSheetCash: number;
+  }): CashFlowYear => {
+    const beforeWorkingCapital = y.profitBeforeTax + y.depreciation;
+    const workingCapitalTotal = y.currentAssetsChange + y.currentLiabilitiesChange + y.otherCurrentAssetsChange;
+    const taxPaid = -Math.abs(y.taxPaid);
+    const operating = beforeWorkingCapital + workingCapitalTotal + taxPaid;
+    const purchaseOfFixedAssets = -Math.abs(y.purchaseOfFixedAssets);
+    const saleOfFixedAssets = Math.abs(y.saleOfFixedAssets);
+    const investing = purchaseOfFixedAssets + saleOfFixedAssets + y.loansChange + y.depositsChange + y.investment;
+    const withdrawals = -Math.abs(y.withdrawals);
+    const financing = y.capitalChange + y.loanChange + withdrawals;
+    const totalCashFlow = operating + investing + financing;
+    const closingCash = y.openingCash + totalCashFlow;
+    const difference = Math.round((closingCash - y.balanceSheetCash) * 100) / 100;
+    return {
+      profitBeforeTax: y.profitBeforeTax,
+      depreciation: y.depreciation,
+      beforeWorkingCapital,
+      currentAssetsChange: y.currentAssetsChange,
+      currentLiabilitiesChange: y.currentLiabilitiesChange,
+      otherCurrentAssetsChange: y.otherCurrentAssetsChange,
+      workingCapitalTotal,
+      taxPaid,
+      operating,
+      purchaseOfFixedAssets,
+      saleOfFixedAssets,
+      loansChange: y.loansChange,
+      depositsChange: y.depositsChange,
+      investment: y.investment,
+      investing,
+      capitalChange: y.capitalChange,
+      loanChange: y.loanChange,
+      withdrawals,
+      financing,
+      totalCashFlow,
+      openingCash: y.openingCash,
+      closingCash,
+      balanceSheetCash: y.balanceSheetCash,
+      difference,
+      isReconciled: Math.abs(difference) < 2.0,
+    };
+  };
+
+  const cashFlowCurrent = buildCashFlowYear({
+    profitBeforeTax: profitBeforeTaxCurrent,
+    depreciation: totalDepreciationCurrent,
+    currentAssetsChange: (totalCurrentAssetsPrevious - cashPrevious) - (totalCurrentAssetsCurrent - cashCurrent),
+    currentLiabilitiesChange: totalPayablesCurrent - totalPayablesPrevious,
+    otherCurrentAssetsChange: cf.otherCurrentAssetsChange || 0,
+    taxPaid: cf.taxPaid || 0,
+    purchaseOfFixedAssets: totalFixedAssetAdditions,
+    saleOfFixedAssets: totalFixedAssetDisposals,
+    loansChange: cf.loansChange || 0,
+    depositsChange: cf.depositsChange || 0,
+    investment: cf.investment || 0,
+    capitalChange: totalProprietorFundCurrent - totalProprietorFundPrevious,
+    loanChange: totalNonCurrentLiabilitiesCurrent - totalNonCurrentLiabilitiesPrevious,
+    withdrawals: data.capital.withdrawalsDrawings || 0,
+    openingCash: cashPrevious,
+    balanceSheetCash: cashCurrent,
+  });
+
+  const cashFlowPrevious = buildCashFlowYear({
+    profitBeforeTax: profitBeforeTaxPrevious,
+    depreciation: totalDepreciationPrevious,
+    currentAssetsChange: cf.previousYearCurrentAssetsChange || 0,
+    currentLiabilitiesChange: cf.previousYearCurrentLiabilitiesChange || 0,
+    otherCurrentAssetsChange: cf.previousYearOtherCurrentAssetsChange || 0,
+    taxPaid: cf.previousYearTaxPaid || 0,
+    purchaseOfFixedAssets: cf.previousYearPurchaseOfFixedAssets || 0,
+    saleOfFixedAssets: cf.previousYearSaleOfFixedAssets || 0,
+    loansChange: cf.previousYearLoansChange || 0,
+    depositsChange: cf.previousYearDepositsChange || 0,
+    investment: cf.previousYearInvestment || 0,
+    capitalChange: cf.previousYearCapitalChange ?? (data.capital.previousYearAdditional || 0),
+    loanChange: cf.previousYearLoanChange || 0,
+    withdrawals: data.previousYear?.drawings || 0,
+    openingCash: cf.previousYearOpeningCash || 0,
+    balanceSheetCash: cashPrevious,
+  });
 
   return {
     cogsCurrent,
@@ -422,6 +526,8 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     grossProfitPrevious,
     grossProfitMarginPercent,
 
+    salesCurrent: currentSales,
+    salesPrevious: previousSales,
     totalIncomeCurrent,
     totalIncomePrevious,
     totalAdminExpensesCurrent,
@@ -434,6 +540,10 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     totalInterestAndChargesPrevious,
     profitBeforeTaxCurrent,
     profitBeforeTaxPrevious,
+    lossAdjustmentCurrent,
+    lossAdjustmentPrevious,
+    profitForTheYearCurrent,
+    profitForTheYearPrevious,
 
     calculatedTaxLiabilityCurrent,
     calculatedTaxLiabilityPrevious,
@@ -460,6 +570,10 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     totalCurrentLiabilitiesPrevious,
     netCurrentAssetsCurrent,
     netCurrentAssetsPrevious,
+    totalReceivablesCurrent,
+    totalReceivablesPrevious,
+    totalPayablesCurrent,
+    totalPayablesPrevious,
 
     totalNonCurrentLiabilitiesCurrent,
     totalNonCurrentLiabilitiesPrevious,
@@ -492,13 +606,15 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     vatPayablePrevious,
 
     cashFlow: {
-      cashFromOperations,
-      cashFromInvesting,
-      cashFromFinancing,
-      netChangeInCash,
-      openingCash,
-      closingCash,
-      isCashReconciled
+      cashFromOperations: cashFlowCurrent.operating,
+      cashFromInvesting: cashFlowCurrent.investing,
+      cashFromFinancing: cashFlowCurrent.financing,
+      netChangeInCash: cashFlowCurrent.totalCashFlow,
+      openingCash: cashFlowCurrent.openingCash,
+      closingCash: cashFlowCurrent.balanceSheetCash,
+      current: cashFlowCurrent,
+      previous: cashFlowPrevious,
+      isCashReconciled: cashFlowCurrent.isReconciled,
     }
   };
 }

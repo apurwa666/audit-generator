@@ -1,9 +1,37 @@
 import React from 'react';
 import { formatNPR } from '../../utils/auditCalculations';
+import { CashFlowYear } from '../../types/audit';
 import { ReportPageProps } from './reportContext';
 
+type LineStyle = 'plain' | 'indent' | 'subtotal' | 'total' | 'grand';
+
+const ROW_CLASS: Record<LineStyle, string> = {
+  plain: '',
+  indent: '',
+  subtotal: 'bg-slate-50 font-bold',
+  total: 'bg-slate-100 font-bold border-t border-b border-slate-800',
+  grand: 'bg-slate-300 font-bold text-slate-950 border-t-2 border-b-2 border-slate-900 text-sm',
+};
+
 /** Cash flow statement. */
-export const CashFlowPage: React.FC<ReportPageProps> = ({ data, report, currentFY, prevFY, asAtDate }) => (
+export const CashFlowPage: React.FC<ReportPageProps> = ({ data, report, currentFY, prevFY, asAtDate }) => {
+  const { current, previous } = report.cashFlow;
+
+  const line = (label: string, pick: (y: CashFlowYear) => number, style: LineStyle = 'plain') => (
+    <tr className={ROW_CLASS[style]}>
+      <td className={`py-1 ${style === 'indent' ? 'pl-6' : 'px-3'} pr-3 border-r border-slate-800 font-sans`}>{label}</td>
+      <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(pick(current))}</td>
+      <td className="py-1 px-3 text-right">{formatNPR(pick(previous))}</td>
+    </tr>
+  );
+
+  const heading = (label: string) => (
+    <tr>
+      <td colSpan={3} className="py-1 px-3 font-sans font-semibold">{label}</td>
+    </tr>
+  );
+
+  return (
   <>
     <section className="min-h-[1050px] flex flex-col justify-between mb-12 border-b border-dashed border-slate-300 pb-12 print:border-0 print:mb-0 print:pb-0">
       <div>
@@ -28,88 +56,42 @@ export const CashFlowPage: React.FC<ReportPageProps> = ({ data, report, currentF
           </thead>
           <tbody className="divide-y divide-slate-300 font-mono">
             <tr className="bg-slate-50 font-sans font-bold">
-              <td colSpan={3} className="py-1.5 px-3 border-r border-slate-800">
-                Cash Flow From Operating Activities (सञ्चालन क्रियाकलापबाट नगद प्रवाह)
-              </td>
+              <td colSpan={3} className="py-1.5 px-3">Cash Flow From Operating Activities (सञ्चालन क्रियाकलापबाट नगद प्रवाह)</td>
             </tr>
-            <tr>
-              <td className="py-1 px-3 border-r border-slate-800 font-sans">Net Profit before Tax (कर अघिको खुद नाफा)</td>
-              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.profitBeforeTaxCurrent)}</td>
-              <td className="py-1 px-3 text-right">{formatNPR(report.profitBeforeTaxPrevious)}</td>
-            </tr>
-            <tr>
-              <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Add: Depreciation (ह्रासकट्टी समायोजन)</td>
-              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.totalDepreciationCurrent)}</td>
-              <td className="py-1 px-3 text-right">{formatNPR(report.totalDepreciationPrevious)}</td>
-            </tr>
-            <tr className="bg-slate-50 font-bold">
-              <td className="py-1 px-3 border-r border-slate-800 font-sans">Cashflow Before Change in Working Capital</td>
-              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.profitBeforeTaxCurrent + report.totalDepreciationCurrent)}</td>
-              <td className="py-1 px-3 text-right">{formatNPR(report.profitBeforeTaxPrevious + report.totalDepreciationPrevious)}</td>
-            </tr>
-            <tr>
-              <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">(Increase)/Decrease in Current Assets</td>
-              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.totalCurrentAssetsPrevious - report.totalCurrentAssetsCurrent)}</td>
-              <td className="py-1 px-3 text-right">{formatNPR(0)}</td>
-            </tr>
-            <tr>
-              <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Increase/(Decrease) in Current Liabilities</td>
-              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.totalCurrentLiabilitiesCurrent - report.totalCurrentLiabilitiesPrevious)}</td>
-              <td className="py-1 px-3 text-right">{formatNPR(0)}</td>
-            </tr>
-            <tr className="bg-slate-100 font-bold border-t border-b border-slate-800">
-              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Net Cash Flow From Operating Activities (A)</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 font-bold">{formatNPR(report.cashFlow.cashFromOperations)}</td>
-              <td className="py-1.5 px-3 text-right font-bold">{formatNPR(report.profitBeforeTaxPrevious)}</td>
-            </tr>
+            {line('1. Net Profit before Tax and Special Fee', (y) => y.profitBeforeTax)}
+            {heading('Add:')}
+            {line('Depreciation (ह्रासकट्टी)', (y) => y.depreciation, 'indent')}
+            {line('Cashflow Before Change in Working Capital', (y) => y.beforeWorkingCapital, 'subtotal')}
+            {heading('2. Change in Working Capital')}
+            {line('Increase/Decrease in Current Assets', (y) => y.currentAssetsChange, 'indent')}
+            {line('Increase/Decrease in Current Liabilities', (y) => y.currentLiabilitiesChange, 'indent')}
+            {line('Increase/Decrease in other current assets', (y) => y.otherCurrentAssetsChange, 'indent')}
+            {line('Total', (y) => y.workingCapitalTotal, 'subtotal')}
+            {line('Tax Paid', (y) => y.taxPaid, 'subtotal')}
+            {line('Net Cash Flow From Operating Activities (A)', (y) => y.operating, 'total')}
 
             <tr className="bg-slate-50 font-sans font-bold">
-              <td colSpan={3} className="py-1.5 px-3 border-r border-slate-800">
-                Cash Flow from Investment Activities (लगानी क्रियाकलापबाट नगद प्रवाह)
-              </td>
+              <td colSpan={3} className="py-1.5 px-3">Cash Flow from Investment Activities (लगानी क्रियाकलापबाट नगद प्रवाह)</td>
             </tr>
-            <tr>
-              <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Purchase of Fixed Assets</td>
-              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.cashFlow.cashFromInvesting)}</td>
-              <td className="py-1 px-3 text-right">{formatNPR(0)}</td>
-            </tr>
-            <tr className="bg-slate-100 font-bold border-t border-b border-slate-800">
-              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Net Cash Flow from Investment Activities (B)</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 font-bold">{formatNPR(report.cashFlow.cashFromInvesting)}</td>
-              <td className="py-1.5 px-3 text-right font-bold">{formatNPR(0)}</td>
-            </tr>
+            {line('Purchase of Fixed Assets / Investments', (y) => y.purchaseOfFixedAssets, 'indent')}
+            {line('Sales of Fixed Assets', (y) => y.saleOfFixedAssets, 'indent')}
+            {line('Increase/Decrease in Loans', (y) => y.loansChange, 'indent')}
+            {line('Increase/Decrease in Deposits', (y) => y.depositsChange, 'indent')}
+            {line('Investment', (y) => y.investment, 'indent')}
+            {line('Net Cash Flow from Investment Activities (B)', (y) => y.investing, 'total')}
 
             <tr className="bg-slate-50 font-sans font-bold">
-              <td colSpan={3} className="py-1.5 px-3 border-r border-slate-800">
-                Cash Flow from Financial Activities (वित्तीय क्रियाकलापबाट नगद प्रवाह)
-              </td>
+              <td colSpan={3} className="py-1.5 px-3">Cash Flow from Financial Activities (वित्तीय क्रियाकलापबाट नगद प्रवाह)</td>
             </tr>
-            <tr>
-              <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Proprietor's Capital / Loan Changes</td>
-              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.cashFlow.cashFromFinancing)}</td>
-              <td className="py-1 px-3 text-right">{formatNPR(data.capital.previousYearAdditional)}</td>
-            </tr>
-            <tr className="bg-slate-100 font-bold border-t border-b border-slate-800">
-              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Net Cash Flow from Financial Activities (C)</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 font-bold">{formatNPR(report.cashFlow.cashFromFinancing)}</td>
-              <td className="py-1.5 px-3 text-right font-bold">{formatNPR(data.capital.previousYearAdditional)}</td>
-            </tr>
+            {line("Proprietor's Capital increase/(decrease)", (y) => y.capitalChange, 'indent')}
+            {line('Loan increase/(decrease)', (y) => y.loanChange, 'indent')}
+            {line("Proprietor's Withdrawal", (y) => y.withdrawals, 'indent')}
+            {line('Net Cash Flow from Financial Activities (C)', (y) => y.financing, 'total')}
 
-            <tr className="bg-slate-200 font-bold border-t-2 border-b-2 border-slate-800 text-slate-950">
-              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Total Net Cash Flow (A + B + C)</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 font-bold">{formatNPR(report.cashFlow.netChangeInCash)}</td>
-              <td className="py-1.5 px-3 text-right font-bold">{formatNPR(data.currentAssets.cashAndBank - data.currentAssets.previousYearCashAndBank)}</td>
-            </tr>
-            <tr>
-              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Add: Opening Cash and Bank Balance (सुरुको मौज्दात)</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800">{formatNPR(data.currentAssets.previousYearCashAndBank)}</td>
-              <td className="py-1.5 px-3 text-right">{formatNPR(data.currentAssets.previousYearCashAndBank)}</td>
-            </tr>
-            <tr className="bg-slate-300 font-bold text-slate-950 border-t-2 border-b-2 border-slate-900 text-sm">
-              <td className="py-2 px-3 border-r border-slate-800 font-sans">CLOSING CASH & BANK BALANCE (अन्तिम मौज्दात)</td>
-              <td className="py-2 px-3 text-right border-r border-slate-800 font-bold">{formatNPR(data.currentAssets.cashAndBank)}</td>
-              <td className="py-2 px-3 text-right font-bold">{formatNPR(data.currentAssets.previousYearCashAndBank)}</td>
-            </tr>
+            {line('Total Cash Flow (A + B + C)', (y) => y.totalCashFlow, 'subtotal')}
+            {heading('Add:')}
+            {line('Cash and Bank Balance (सुरुको मौज्दात)', (y) => y.openingCash, 'indent')}
+            {line('Closing Cash/Bank Balance (अन्तिम मौज्दात)', (y) => y.closingCash, 'grand')}
           </tbody>
         </table>
       </div>
@@ -131,3 +113,4 @@ export const CashFlowPage: React.FC<ReportPageProps> = ({ data, report, currentF
     </section>
   </>
 );
+};

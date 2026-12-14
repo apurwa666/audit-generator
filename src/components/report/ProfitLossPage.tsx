@@ -31,18 +31,16 @@ export const ProfitLossPage: React.FC<ReportPageProps> = ({ data, report, curren
           </thead>
           <tbody className="divide-y divide-slate-300 font-mono">
             <tr>
-              <td className="py-1.5 px-3 border-r border-slate-800 font-sans font-semibold">
-                Gross Profit transferred from Trading Account (व्यापार हिसाबबाट आएको कुल नाफा)
-              </td>
-              <td className="py-1.5 px-2 text-center border-r border-slate-800 font-sans"></td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 font-bold">{formatNPR(report.grossProfitCurrent)}</td>
-              <td className="py-1.5 px-3 text-right font-bold">{formatNPR(report.grossProfitPrevious)}</td>
+              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Sales (बिक्री)</td>
+              <td className="py-1.5 px-2 text-center border-r border-slate-800 font-sans">6</td>
+              <td className="py-1.5 px-3 text-right border-r border-slate-800">{formatNPR(report.salesCurrent)}</td>
+              <td className="py-1.5 px-3 text-right">{formatNPR(report.salesPrevious)}</td>
             </tr>
             <tr className="bg-slate-50 font-bold">
               <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Total Income (कुल आम्दानी)</td>
               <td className="py-1.5 px-2 text-center border-r border-slate-800 font-sans"></td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800">{formatNPR(report.totalIncomeCurrent)}</td>
-              <td className="py-1.5 px-3 text-right">{formatNPR(report.totalIncomePrevious)}</td>
+              <td className="py-1.5 px-3 text-right border-r border-slate-800">{formatNPR(report.salesCurrent)}</td>
+              <td className="py-1.5 px-3 text-right">{formatNPR(report.salesPrevious)}</td>
             </tr>
             <tr>
               <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Less: Cost of Sales / COGS (बिक्री लागत)</td>
@@ -105,6 +103,18 @@ export const ProfitLossPage: React.FC<ReportPageProps> = ({ data, report, curren
               <td className="py-1.5 px-2 text-center border-r border-slate-800"></td>
               <td className="py-1.5 px-3 text-right border-r border-slate-800 font-bold">{formatNPR(report.profitBeforeTaxCurrent)}</td>
               <td className="py-1.5 px-3 text-right font-bold">{formatNPR(report.profitBeforeTaxPrevious)}</td>
+            </tr>
+            <tr>
+              <td className="py-1 px-3 border-r border-slate-800 font-sans">Loss Adjustment of Previous Year (गत वर्षको नोक्सानी समायोजन)</td>
+              <td className="py-1 px-2 text-center border-r border-slate-800 font-sans"></td>
+              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.lossAdjustmentCurrent)}</td>
+              <td className="py-1 px-3 text-right">{formatNPR(report.lossAdjustmentPrevious)}</td>
+            </tr>
+            <tr className="bg-slate-100 font-bold border-t border-slate-800">
+              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Profit / (Loss) for the Year (यस वर्षको नाफा)</td>
+              <td className="py-1.5 px-2 text-center border-r border-slate-800"></td>
+              <td className="py-1.5 px-3 text-right border-r border-slate-800 font-bold">{formatNPR(report.profitForTheYearCurrent)}</td>
+              <td className="py-1.5 px-3 text-right font-bold">{formatNPR(report.profitForTheYearPrevious)}</td>
             </tr>
             <tr>
               <td className="py-1 px-3 border-r border-slate-800 font-sans">Less: Provision for Income Tax (आयकर व्यवस्था)</td>

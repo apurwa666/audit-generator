@@ -94,7 +94,11 @@ export const FixedAssetSchedulePage: React.FC<ReportPageProps> = ({ data, report
           <thead>
             <tr className="bg-slate-100 border-b border-slate-800 font-bold">
               <th className="py-2 px-2 text-left border-r border-slate-800">Particulars (सम्पत्ति विवरण)</th>
+              <th className="py-2 px-2 text-right border-r border-slate-800">Opening Balance</th>
+              <th className="py-2 px-2 text-right border-r border-slate-800">Additions</th>
+              <th className="py-2 px-2 text-right border-r border-slate-800">Disposal</th>
               <th className="py-2 px-2 text-right border-r border-slate-800">For Depreciation</th>
+              <th className="py-2 px-1 text-center border-r border-slate-800 w-12">Rate %</th>
               <th className="py-2 px-2 text-right border-r border-slate-800">Depreciation</th>
               <th className="py-2 px-2 text-right">Net Value</th>
             </tr>
@@ -108,7 +112,11 @@ export const FixedAssetSchedulePage: React.FC<ReportPageProps> = ({ data, report
                     <div className="font-bold text-slate-900">{asset.name}</div>
                     <div className="text-[10px] text-slate-500">{asset.nepaliName}</div>
                   </td>
+                  <td className="py-1.5 px-2 text-right border-r border-slate-800">{formatNPR(prev.depreciationBase)}</td>
+                  <td className="py-1.5 px-2 text-right border-r border-slate-800">{formatNPR(0)}</td>
+                  <td className="py-1.5 px-2 text-right border-r border-slate-800">{formatNPR(0)}</td>
                   <td className="py-1.5 px-2 text-right border-r border-slate-800 font-semibold">{formatNPR(prev.depreciationBase)}</td>
+                  <td className="py-1.5 px-1 text-center border-r border-slate-800">{prev.ratePercent === null ? '-' : `${prev.ratePercent}%`}</td>
                   <td className="py-1.5 px-2 text-right border-r border-slate-800 font-semibold text-slate-950">{formatNPR(prev.depreciation)}</td>
                   <td className="py-1.5 px-2 text-right font-bold text-slate-950">{formatNPR(prev.netBookValue)}</td>
                 </tr>
@@ -119,6 +127,12 @@ export const FixedAssetSchedulePage: React.FC<ReportPageProps> = ({ data, report
               <td className="py-2 px-2 text-right border-r border-slate-800">
                 {formatNPR(report.totalFixedAssetsNetBlockPrevious + report.totalDepreciationPrevious)}
               </td>
+              <td className="py-2 px-2 text-right border-r border-slate-800">{formatNPR(0)}</td>
+              <td className="py-2 px-2 text-right border-r border-slate-800">{formatNPR(0)}</td>
+              <td className="py-2 px-2 text-right border-r border-slate-800">
+                {formatNPR(report.totalFixedAssetsNetBlockPrevious + report.totalDepreciationPrevious)}
+              </td>
+              <td className="py-2 px-1 text-center border-r border-slate-800">-</td>
               <td className="py-2 px-2 text-right border-r border-slate-800">{formatNPR(report.totalDepreciationPrevious)}</td>
               <td className="py-2 px-2 text-right font-bold">{formatNPR(report.totalFixedAssetsNetBlockPrevious)}</td>
             </tr>

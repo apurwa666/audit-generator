@@ -24,6 +24,7 @@ import { FixedAssetsSection } from './components/FixedAssetsSection';
 import { BalanceSheetInputs } from './components/BalanceSheetInputs';
 import { VatReconciliationSection } from './components/VatReconciliationSection';
 import { TaxComputationSection } from './components/TaxComputationSection';
+import { CashFlowSection } from './components/CashFlowSection';
 import { AuditReportPreview } from './components/AuditReportPreview';
 import { LoginScreen } from './components/LoginScreen';
 import { AdminPage } from './components/AdminPage';
@@ -513,6 +514,21 @@ useEffect(() => {
           report={report}
           onTaxSettingsChange={handleTaxSettingsChange}
           onFinanceChange={handleFinanceChange}
+          onLossAdjustmentChange={(current) =>
+            setData((prev) => ({
+              ...prev,
+              priorYearLossAdjustment: { previousYear: prev.priorYearLossAdjustment?.previousYear || 0, current },
+            }))
+          }
+          fontSize={fontSize}
+        />
+      )}
+
+      {activeTab === 'cashFlow' && (
+        <CashFlowSection
+          data={data}
+          report={report}
+          onChange={(cashFlowInputs) => setData((prev) => ({ ...prev, cashFlowInputs }))}
           fontSize={fontSize}
         />
       )}

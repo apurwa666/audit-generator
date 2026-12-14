@@ -1,4 +1,5 @@
 import {
+  Banknote,
   BookOpen,
   Building,
   Calculator,
@@ -31,6 +32,7 @@ export const AUDIT_STEPS: AuditStep[] = [
   { id: 'previousYear', english: 'Previous Year', nepali: 'अघिल्लो वर्षका रकम', icon: History },
   { id: 'vat', english: 'VAT Rec', nepali: '१२ महिनाको भ्याट', icon: FileSpreadsheet },
   { id: 'tax', english: 'Tax Calc', nepali: 'आयकर हिसाब', icon: Calculator },
+  { id: 'cashFlow', english: 'Cash Flow', nepali: 'नगद प्रवाह', icon: Banknote },
   { id: 'report', english: 'Final Report', nepali: 'अन्तिम अडिट प्रतिवेदन', icon: FileCheck },
 ];
 

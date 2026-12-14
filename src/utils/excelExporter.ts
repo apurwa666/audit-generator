@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { AuditData, CalculatedReport, DaybookEntry, DaybookMonthData } from '../types/audit';
+import { AuditData, CalculatedReport, CashFlowYear, DaybookEntry, DaybookMonthData } from '../types/audit';
 import { calculateAllDaybookMonths, calculateDaybook, getDefaultDaybookData, isDaybookEntryFilled } from './daybookCalculations';
 import { calculateFixedAssetAmounts, calculateVatRunningPayable, getConfirmedVatOpening, getFixedAssetAdditions, getPreviousYearFixedAssetAmounts, getSalesVat, getPurchaseVat } from './auditCalculations';
 import { formatBsDateLong } from './nepaliDate';
@@ -24,36 +24,26 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['Total Capital / Equity (कुल स्वामित्व पूँजी)', '', report.totalEquityCurrent, report.totalEquityPrevious],
     [''],
     ['NON-CURRENT LIABILITIES (दीर्घकालीन दायित्व)'],
-    ['Long Term Loans & Borrowings (दीर्घकालीन बैंक ऋण)', '3', data.nonCurrentLiabilities.longTermBankLoans, data.nonCurrentLiabilities.previousYearLongTermBankLoans],
+    ['Long Term Loans & Borrowings (दीर्घकालीन बैंक ऋण)', '', data.nonCurrentLiabilities.longTermBankLoans, data.nonCurrentLiabilities.previousYearLongTermBankLoans],
     ['Other Long-Term Borrowings (अन्य दीर्घकालीन ऋण)', '', data.nonCurrentLiabilities.otherLongTermBorrowings, data.nonCurrentLiabilities.previousYearOtherLongTermBorrowings],
     ['Total Non-Current Liabilities', '', report.totalNonCurrentLiabilitiesCurrent, report.totalNonCurrentLiabilitiesPrevious],
     [''],
     ['TOTAL CAPITAL & LIABILITIES (पूँजी तथा दीर्घकालीन दायित्व)', '', report.totalLiabilitiesAndEquityCurrent, report.totalLiabilitiesAndEquityPrevious],
     [''],
     ['ASSETS (सम्पत्ति)'],
-    ['Fixed Assets Net Block (स्थिर सम्पत्ति खुद मौज्दात)', '4', report.totalFixedAssetsNetBlockCurrent, report.totalFixedAssetsNetBlockPrevious],
+    ['Fixed Assets (स्थिर सम्पत्ति)', '3', report.totalFixedAssetsNetBlockCurrent, report.totalFixedAssetsNetBlockPrevious],
+    ['Net Block (खुद मौज्दात)', '', report.totalFixedAssetsNetBlockCurrent, report.totalFixedAssetsNetBlockPrevious],
     [''],
     ['CURRENT ASSETS, ADVANCES & DEPOSITS (चालु सम्पत्ति तथा पेश्की)'],
-    ['Cash & Bank Balance (नगद तथा बैंक मौज्दात)', '5', data.currentAssets.cashAndBank, data.currentAssets.previousYearCashAndBank],
-    ['Closing Inventory / Stock (अन्तिम मौज्दात)', '6', data.trading.closingStock, data.trading.previousYearClosingStock],
-    ['Sundry Debtors & Receivables (असामीहरु)', '7', data.currentAssets.sundryDebtors, data.currentAssets.previousYearSundryDebtors],
-    ['VAT Receivable (लिनुपर्ने भ्याट)', '8', report.vatReceivableCurrent, data.currentAssets.previousYearVatReceivable],
-    ['Advance Income Tax (अग्रिम आयकर)', '8', data.currentAssets.advanceIncomeTax, data.currentAssets.previousYearAdvanceIncomeTax],
-    ['Loans & Advances / Deposit (धरौटी तथा पेश्की)', '8', data.currentAssets.loansAndAdvances, data.currentAssets.previousYearLoansAndAdvances],
+    ['Cash/Bank Balance (नगद तथा बैंक मौज्दात)', '4', data.currentAssets.cashAndBank, data.currentAssets.previousYearCashAndBank],
+    ['Inventory (अन्तिम मौज्दात)', '', data.trading.closingStock, data.trading.previousYearClosingStock],
+    ['Debtors (असामी तथा पाउनुपर्ने)', '5', report.totalReceivablesCurrent, report.totalReceivablesPrevious],
+    ['Loan & Advance (पेश्की तथा धरौटी)', '', data.currentAssets.loansAndAdvances, data.currentAssets.previousYearLoansAndAdvances],
     ['Total Current Assets (A)', '', report.totalCurrentAssetsCurrent, report.totalCurrentAssetsPrevious],
     [''],
     ['CURRENT LIABILITIES & PROVISIONS (चालु दायित्व तथा व्यवस्थाहरु)'],
-    ['Sundry Creditors (साहुहरु)', '9', data.currentLiabilities.sundryCreditors, data.currentLiabilities.previousYearSundryCreditors],
-    ['Bank Overdraft / Short-Term Loan (बैंक ओभरड्राफ्ट)', '9', data.currentLiabilities.bankOverdraft, data.currentLiabilities.previousYearBankOverdraft],
-    ['Audit Fee Payable (लेखापरीक्षण शुल्क तिर्नुपर्ने)', '9', data.currentLiabilities.auditFeePayable, data.currentLiabilities.previousYearAuditFeePayable],
-    ['TDS on Audit Fee (लेखापरीक्षण शुल्क TDS)', '9', data.currentLiabilities.tdsOnAuditFeePayable, data.currentLiabilities.previousYearTdsOnAuditFeePayable],
-    ['TDS on House Rent (घरभाडा TDS)', '9', data.currentLiabilities.tdsOnHouseRentPayable, data.currentLiabilities.previousYearTdsOnHouseRentPayable],
-    ['TDS on Transportation (ढुवानी TDS)', '9', data.currentLiabilities.tdsOnTransportationPayable, data.currentLiabilities.previousYearTdsOnTransportationPayable],
-    ['Salary TDS Payable (पारिश्रमिक कर TDS)', '9', data.currentLiabilities.salaryTdsPayable, data.currentLiabilities.previousYearSalaryTdsPayable],
-    ['Interest Payable (तिर्न बाँकी ब्याज)', '9', data.currentLiabilities.interestPayable, data.currentLiabilities.previousYearInterestPayable],
-    ['Other Payables / Proprietor A/C', '9', data.currentLiabilities.otherPayables, data.currentLiabilities.previousYearOtherPayables],
-    ['VAT Payable (भ्याट तिर्नुपर्ने)', '9', report.vatPayableCurrent, report.vatPayablePrevious],
-    ['Provision for Income Tax (आयकर व्यवस्था)', '10', report.calculatedTaxLiabilityCurrent, report.calculatedTaxLiabilityPrevious],
+    ['Accounts Payables & Provisions (साहु तथा तिर्नुपर्ने)', '6', report.totalPayablesCurrent, report.totalPayablesPrevious],
+    ['Provision for Tax (आयकर व्यवस्था)', '', report.calculatedTaxLiabilityCurrent, report.calculatedTaxLiabilityPrevious],
     ['Total Current Liabilities (B)', '', report.totalCurrentLiabilitiesCurrent, report.totalCurrentLiabilitiesPrevious],
     [''],
     ['Net Current Assets (चालु सम्पत्ति - चालु दायित्व) (A - B)', '', report.netCurrentAssetsCurrent, report.netCurrentAssetsPrevious],
@@ -93,52 +83,34 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     [`For the year ended ${periodEnd}`],
     [''],
     ['Particulars (विवरण)', 'Schedule (अनुसूची)', `F.Y. ${data.client.currentFiscalYear} (रु.)`, `F.Y. ${data.client.previousFiscalYear} (रु.)`],
-    ['Gross Profit from Trading (व्यापार हिसाबबाट आएको कुल नाफा)', '', report.grossProfitCurrent, report.grossProfitPrevious],
-    ['Add: Other Income (अन्य आम्दानी)', '9', (data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome), (data.otherIncome.previousYearBankInterest + data.otherIncome.previousYearMiscellaneousIncome)],
-    ['Total Operating Gross Revenue', '', (report.grossProfitCurrent + data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome), (report.grossProfitPrevious + data.otherIncome.previousYearBankInterest + data.otherIncome.previousYearMiscellaneousIncome)],
-    [''],
-    ['Less: Administrative Expenses (प्रशासनिक खर्चहरु)', '11', report.totalAdminExpensesCurrent, report.totalAdminExpensesPrevious],
+    ['Sales (बिक्री)', '6', report.salesCurrent, report.salesPrevious],
+    ['Total Income (कुल आम्दानी)', '', report.salesCurrent, report.salesPrevious],
+    ['Less: Cost of Sales (बिक्री लागत)', '6', report.cogsCurrent, report.cogsPrevious],
+    ['GROSS PROFIT (कुल नाफा)', '', report.grossProfitCurrent, report.grossProfitPrevious],
+    ['Add: Other Income (अन्य आम्दानी)', '', (data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome), (data.otherIncome.previousYearBankInterest + data.otherIncome.previousYearMiscellaneousIncome)],
+    ['Less: Administrative Expenses (प्रशासनिक खर्चहरु)', '7', report.totalAdminExpensesCurrent, report.totalAdminExpensesPrevious],
     ['OPERATING PROFIT (सञ्चालन नाफा)', '', report.operatingProfitCurrent, report.operatingProfitPrevious],
     [''],
-    ['Less: Depreciation (ह्रासकट्टी)', '4', report.totalDepreciationCurrent, report.totalDepreciationPrevious],
-    ['Less: Interest & Bank Charges (ऋणको ब्याज तथा शुल्क)', '12', report.totalInterestAndChargesCurrent, report.totalInterestAndChargesPrevious],
+    ['Less: Depreciation (ह्रासकट्टी)', '3', report.totalDepreciationCurrent, report.totalDepreciationPrevious],
+    ['Less: Interest & Charges (ऋणको ब्याज तथा शुल्क)', '', report.totalInterestAndChargesCurrent, report.totalInterestAndChargesPrevious],
     [''],
     ['PROFIT / (LOSS) BEFORE TAX (कर अघिको नाफा)', '', report.profitBeforeTaxCurrent, report.profitBeforeTaxPrevious],
-    ['Less: Provision for Income Tax (आयकर व्यवस्था)', '10', report.calculatedTaxLiabilityCurrent, report.calculatedTaxLiabilityPrevious],
-    ['NET PROFIT / (LOSS) FOR THE YEAR', '', report.netProfitAfterTaxCurrent, report.netProfitAfterTaxPrevious]
+    ['Loss Adjustment of Previous Year (गत वर्षको नोक्सानी समायोजन)', '', report.lossAdjustmentCurrent, report.lossAdjustmentPrevious],
+    ['PROFIT / (LOSS) FOR THE YEAR (यस वर्षको नाफा)', '', report.profitForTheYearCurrent, report.profitForTheYearPrevious],
+    ['Less: Provision for Tax (आयकर व्यवस्था)', '', report.calculatedTaxLiabilityCurrent, report.calculatedTaxLiabilityPrevious],
+    ['NET PROFIT TRANSFER TO BALANCE SHEET', '', report.netProfitAfterTaxCurrent, report.netProfitAfterTaxPrevious]
   ];
   const wsPL = XLSX.utils.aoa_to_sheet(plRows);
   XLSX.utils.book_append_sheet(wb, wsPL, 'Profit & Loss (नाफा नोक्सान)');
 
-  // 4. Cash Flow Statement Sheet
+  // 4. Cash Flow Statement Sheet (same lines as the report)
   const cfRows = [
     [data.client.entityName.toUpperCase()],
     ['STATEMENT OF CASH FLOWS (नगद प्रवाह विवरण)'],
     [`For the year ended ${periodEnd}`],
     [''],
     ['Particulars (विवरण)', `F.Y. ${data.client.currentFiscalYear} (रु.)`, `F.Y. ${data.client.previousFiscalYear} (रु.)`],
-    ['A. CASH FLOW FROM OPERATING ACTIVITIES (सञ्चालन क्रियाकलापबाट नगद प्रवाह)'],
-    ['Net Profit Before Tax (कर अघिको खुद नाफा)', report.profitBeforeTaxCurrent, report.profitBeforeTaxPrevious],
-    ['Add: Depreciation (ह्रासकट्टी समायोजन)', report.totalDepreciationCurrent, report.totalDepreciationPrevious],
-    ['Operating Cashflow Before Working Capital Changes', report.profitBeforeTaxCurrent + report.totalDepreciationCurrent, report.profitBeforeTaxPrevious + report.totalDepreciationPrevious],
-    ['(Increase)/Decrease in Current Assets', report.totalCurrentAssetsPrevious - report.totalCurrentAssetsCurrent, 0],
-    ['Increase/(Decrease) in Current Liabilities', report.totalCurrentLiabilitiesCurrent - report.totalCurrentLiabilitiesPrevious, 0],
-    ['Less: Income Tax Paid / Provision', -report.calculatedTaxLiabilityCurrent, -report.calculatedTaxLiabilityPrevious],
-    ['Net Cash Flow From Operating Activities (A)', report.cashFlow.cashFromOperations, report.profitBeforeTaxPrevious],
-    [''],
-    ['B. CASH FLOW FROM INVESTING ACTIVITIES (लगानी क्रियाकलापबाट नगद प्रवाह)'],
-    ['Purchase / Additions to Fixed Assets', report.cashFlow.cashFromInvesting, 0],
-    ['Net Cash Flow from Investing Activities (B)', report.cashFlow.cashFromInvesting, 0],
-    [''],
-    ['C. CASH FLOW FROM FINANCING ACTIVITIES (वित्तीय क्रियाकलापबाट नगद प्रवाह)'],
-    ['Proprietor Fresh Capital Injected', data.capital.additionalInvestment, data.capital.previousYearAdditional],
-    ['Less: Proprietor Withdrawals / Drawings', -data.capital.withdrawalsDrawings, -(data.previousYear?.drawings || 0)],
-    ['Change in Bank Loans & Borrowings', (data.nonCurrentLiabilities.longTermBankLoans - data.nonCurrentLiabilities.previousYearLongTermBankLoans) + (data.currentLiabilities.bankOverdraft - data.currentLiabilities.previousYearBankOverdraft), 0],
-    ['Net Cash Flow from Financing Activities (C)', report.cashFlow.cashFromFinancing, data.capital.previousYearAdditional],
-    [''],
-    ['Net Increase / (Decrease) in Cash & Cash Equivalents (A + B + C)', report.cashFlow.netChangeInCash, data.currentAssets.cashAndBank - data.currentAssets.previousYearCashAndBank],
-    ['Add: Cash & Bank at Beginning of Year', data.currentAssets.previousYearCashAndBank, data.currentAssets.previousYearCashAndBank],
-    ['CASH & BANK AT END OF YEAR', data.currentAssets.cashAndBank, data.currentAssets.previousYearCashAndBank]
+    ...cashFlowRows(report)
   ];
   const wsCF = XLSX.utils.aoa_to_sheet(cfRows);
   XLSX.utils.book_append_sheet(wb, wsCF, 'Cash Flow (नगद प्रवाह)');
@@ -170,11 +142,12 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   // 6. Fixed Assets Schedule Sheet
   const faRows = [
     [data.client.entityName.toUpperCase()],
-    ['SCHEDULE 4: FIXED ASSETS & DEPRECIATION (स्थिर सम्पत्ति तथा ह्रासकट्टी विवरण)'],
+    ['SCHEDULE 3: FIXED ASSETS & DEPRECIATION (स्थिर सम्पत्ति तथा ह्रासकट्टी विवरण)'],
     [`Under Income Tax Act, 2058 (आयकर ऐन, २०५८ बमोजिम) as at ${periodEnd}`],
     [''],
     ['Particulars (विवरण)', 'Block (वर्ग)', 'Opening Balance (सुरु मौज्दात)', 'Additions (थप)', 'Disposals (बिक्री/कट्टी)', 'Total for Depreciation', 'Rate %', 'Depreciation Amount (ह्रासकट्टी)', 'Net Block / Closing Balance (खुद मौज्दात)'],
   ];
+  const faHeaderIndex = faRows.length - 1;
 
   data.fixedAssets.forEach(fa => {
     const figures = calculateFixedAssetAmounts(fa);
@@ -207,20 +180,30 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   ]);
 
   // Previous year: closed at this year's opening WDV; base = that + last year's depreciation.
-  faRows.push([''] as any, [`F.Y. ${data.client.previousFiscalYear} (Previous Year / अघिल्लो वर्ष)`] as any,
-    ['Particulars (विवरण)', 'Total for Depreciation', 'Depreciation Amount (ह्रासकट्टी)', 'Net Block / Closing Balance (खुद मौज्दात)'] as any);
+  faRows.push([''] as any, [`F.Y. ${data.client.previousFiscalYear} (Previous Year / अघिल्लो वर्ष)`] as any, faRows[faHeaderIndex] as any);
   data.fixedAssets.forEach((fa) => {
     const prev = getPreviousYearFixedAssetAmounts(fa);
-    faRows.push([fa.name, prev.depreciationBase, prev.depreciation, prev.netBookValue] as any);
+    faRows.push([
+      fa.name,
+      fa.block,
+      prev.depreciationBase,
+      0,
+      0,
+      prev.depreciationBase,
+      prev.ratePercent === null ? '-' : `${prev.ratePercent}%`,
+      prev.depreciation,
+      prev.netBookValue,
+    ] as any);
   });
-  faRows.push(['TOTAL (कुल)', report.totalFixedAssetsNetBlockPrevious + report.totalDepreciationPrevious, report.totalDepreciationPrevious, report.totalFixedAssetsNetBlockPrevious] as any);
+  const prevBase = report.totalFixedAssetsNetBlockPrevious + report.totalDepreciationPrevious;
+  faRows.push(['TOTAL (कुल)', '', prevBase, 0, 0, prevBase, '', report.totalDepreciationPrevious, report.totalFixedAssetsNetBlockPrevious] as any);
   const wsFA = XLSX.utils.aoa_to_sheet(faRows);
   XLSX.utils.book_append_sheet(wb, wsFA, 'Fixed Assets (स्थिर सम्पत्ति)');
 
   // 7. Statement of Income Tax Computation Sheet
   const taxableBusinessIncome = Math.max(
     0,
-    report.profitBeforeTaxCurrent +
+    report.profitForTheYearCurrent +
       (data.finance.disallowedInterestSec14 || 0) -
       (data.taxSettings.donationSec12 || 0)
   );
@@ -241,7 +224,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['Less: Administrative & Operating Expenses (प्रशासनिक खर्च)', report.totalAdminExpensesCurrent, report.totalAdminExpensesCurrent, 'Sec 13'],
     ['Less: Admissible Interest on Loan (ऋणको ब्याज)', data.finance.interestOnLoan, Math.max(0, data.finance.interestOnLoan - (data.finance.disallowedInterestSec14 || 0)), data.finance.disallowedInterestSec14 > 0 ? `Sec 14 Disallowed: रु. ${data.finance.disallowedInterestSec14}` : 'Sec 14 Admissible'],
     [''],
-    ['TAXABLE INCOME FROM BUSINESS (करयोग्य व्यवसाय आय)', report.profitBeforeTaxCurrent, taxableBusinessIncome, 'Assessable Income'],
+    ['TAXABLE INCOME FROM BUSINESS (करयोग्य व्यवसाय आय)', report.profitForTheYearCurrent, taxableBusinessIncome, 'Assessable Income'],
     [''],
     ['TAX LIABILITY COMPUTATION (आयकर दायित्व गणना):'],
     ['Assessment Method', data.taxSettings.taxRateType === 'proprietorship_slab' ? `Proprietorship Slab (${data.taxSettings.maritalStatus})` : data.taxSettings.taxRateType, '', ''],
@@ -471,4 +454,43 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   const filename = `${cleanName}_Full_Audit_Report_${data.client.currentFiscalYear.replace('/', '-')}.xlsx`;
 
   XLSX.writeFile(wb, filename);
+}
+
+/** Cash flow statement lines, in the order the report prints them. */
+function cashFlowRows(report: CalculatedReport): (string | number)[][] {
+  const { current: c, previous: p } = report.cashFlow;
+  const row = (label: string, pick: (y: CashFlowYear) => number) => [label, pick(c), pick(p)];
+  return [
+    ['Cash Flow From Operating Activities (सञ्चालन क्रियाकलापबाट नगद प्रवाह)'],
+    row('1. Net Profit before Tax and Special Fee', (y) => y.profitBeforeTax),
+    ['Add:'],
+    row('Depreciation (ह्रासकट्टी)', (y) => y.depreciation),
+    row('Cashflow Before Change in Working Capital', (y) => y.beforeWorkingCapital),
+    ['2. Change in Working Capital'],
+    row('Increase/Decrease in Current Assets', (y) => y.currentAssetsChange),
+    row('Increase/Decrease in Current Liabilities', (y) => y.currentLiabilitiesChange),
+    row('Increase/Decrease in other current assets', (y) => y.otherCurrentAssetsChange),
+    row('Total', (y) => y.workingCapitalTotal),
+    row('Tax Paid', (y) => y.taxPaid),
+    row('Net Cash Flow From Operating Activities (A)', (y) => y.operating),
+    [''],
+    ['Cash Flow from Investment Activities (लगानी क्रियाकलापबाट नगद प्रवाह)'],
+    row('Purchase of Fixed Assets / Investments', (y) => y.purchaseOfFixedAssets),
+    row('Sales of Fixed Assets', (y) => y.saleOfFixedAssets),
+    row('Increase/Decrease in Loans', (y) => y.loansChange),
+    row('Increase/Decrease in Deposits', (y) => y.depositsChange),
+    row('Investment', (y) => y.investment),
+    row('Net Cash Flow from Investment Activities (B)', (y) => y.investing),
+    [''],
+    ['Cash Flow from Financial Activities (वित्तीय क्रियाकलापबाट नगद प्रवाह)'],
+    row("Proprietor's Capital increase/(decrease)", (y) => y.capitalChange),
+    row('Loan increase/(decrease)', (y) => y.loanChange),
+    row("Proprietor's Withdrawal", (y) => y.withdrawals),
+    row('Net Cash Flow from Financial Activities (C)', (y) => y.financing),
+    [''],
+    row('Total Cash Flow (A + B + C)', (y) => y.totalCashFlow),
+    ['Add:'],
+    row('Cash and Bank Balance', (y) => y.openingCash),
+    row('Closing Cash/Bank Balance', (y) => y.closingCash),
+  ];
 }

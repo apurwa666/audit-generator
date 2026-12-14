@@ -10,6 +10,7 @@ interface TaxComputationSectionProps {
   report: CalculatedReport;
   onTaxSettingsChange: (settings: AuditData['taxSettings']) => void;
   onFinanceChange: (finance: AuditData['finance']) => void;
+  onLossAdjustmentChange: (amount: number) => void;
   fontSize: 'normal' | 'large' | 'xlarge';
 }
 
@@ -18,6 +19,7 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
   report,
   onTaxSettingsChange,
   onFinanceChange,
+  onLossAdjustmentChange,
   fontSize,
 }) => {
   const settings = data.taxSettings;
@@ -34,7 +36,7 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
 
   const taxableBusinessIncome = Math.max(
     0,
-    report.profitBeforeTaxCurrent +
+    report.profitForTheYearCurrent +
       (data.finance.disallowedInterestSec14 || 0) -
       (settings.donationSec12 || 0)
   );
@@ -128,6 +130,26 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
             </div>
             <span className="text-xs text-slate-500 mt-1 block">
               Excess interest on loan disallowed as per Nepal Income Tax Act Sec 14
+            </span>
+          </div>
+
+          <div>
+            <label htmlFor="tcs-loss-adjustment" className={`block text-slate-700 mb-1.5 ${labelSize}`}>
+              Loss Adjustment of Previous Year (गत वर्षको नोक्सानी समायोजन)
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+              <NumberInput id="tcs-loss-adjustment"
+                value={data.priorYearLossAdjustment?.current}
+                onValueChange={onLossAdjustmentChange}
+                allowNegative
+                placeholder="0.00"
+                aria-describedby="tcs-loss-adjustment-hint"
+                className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 ${inputSize}`}
+              />
+            </div>
+            <span id="tcs-loss-adjustment-hint" className="text-xs text-slate-500 mt-1 block">
+              Deducted from profit before tax in the P&L; tax is worked out on what is left
             </span>
           </div>
         </div>
@@ -226,7 +248,7 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
                   TAXABLE INCOME FROM BUSINESS (करयोग्य व्यवसाय आय)
                 </td>
                 <td className="py-3 px-4 text-right text-slate-900">
-                  {formatNPR(report.profitBeforeTaxCurrent)}
+                  {formatNPR(report.profitForTheYearCurrent)}
                 </td>
                 <td className="py-3 px-4 text-right text-emerald-900 font-bold text-base">
                   {formatNPR(taxableBusinessIncome)}
