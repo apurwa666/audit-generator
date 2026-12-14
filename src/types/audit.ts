@@ -37,9 +37,10 @@ export interface FixedAssetItem {
   additionsThirdHalf: number; // वैशाख - असार (33.33% absorption) or direct addition
   totalAdditions: number; // कुल थप
   disposalsDuringYear: number; // बिक्री वा कट्टी
-  previousYearNetValue: number; // अघिल्लो वर्षको खुद मौज्दात
-  /** Depreciation rate used last year; shown in the report's fixed asset schedule. Unset = same as this year. */
-  previousYearRatePercent?: number;
+  /** No longer used for the report: last year's net block is this year's opening WDV. Kept for older saves. */
+  previousYearNetValue: number;
+  /** Last year's depreciation on this asset (typed). Feeds last year's P&L and Schedule 3. */
+  previousYearDepreciation?: number;
 }
 
 export interface VatMonthRecord {
@@ -196,6 +197,7 @@ export interface AuditData {
 
   // Previous fiscal year figures the comparative columns need but that no other field holds.
   // Filled by "Start next fiscal year" or entered by hand on the Balance Sheet tab.
+  /** depreciation: no longer read (last year's depreciation is typed per fixed asset). */
   previousYear?: {
     depreciation: number; // अघिल्लो वर्षको ह्रासकट्टी
     taxProvision: number; // अघिल्लो वर्षको आयकर व्यवस्था
@@ -260,7 +262,10 @@ export interface CalculatedReport {
   totalProprietorFundCurrent: number;
   totalProprietorFundPrevious: number;
   closingReservesAndSurplusCurrent: number;
+  /** Last year's closing reserve on the balance sheet: this year's opening surplus. */
   closingReservesAndSurplusPrevious: number;
+  /** Last year's reserve built up: last year's opening surplus + last year's profit − drawings. */
+  reservesBuiltUpPrevious: number;
   totalEquityCurrent: number;
   totalEquityPrevious: number;
 

@@ -183,7 +183,7 @@ export function runAuditChecks(data: AuditData, report: CalculatedReport): Audit
   // 9. Opening surplus = last year's closing reserves
   if (hasComparatives) {
     const openingSurplus = data.reserves.openingSurplus || 0;
-    const prevClosingReserves = report.closingReservesAndSurplusPrevious;
+    const prevClosingReserves = report.reservesBuiltUpPrevious;
     add({
       id: 'opening-surplus',
       ok: !differs(openingSurplus, prevClosingReserves),
@@ -196,24 +196,8 @@ export function runAuditChecks(data: AuditData, report: CalculatedReport): Audit
     });
   }
 
-  // 10. Each fixed asset's opening WDV = last year's net block
-  const assetsWithComparatives = data.fixedAssets.filter((a) => (a.previousYearNetValue || 0) !== 0);
-  if (assetsWithComparatives.length > 0) {
-    const mismatched = assetsWithComparatives.filter((a) => differs(a.openingBalance, a.previousYearNetValue));
-    add({
-      id: 'fixed-asset-opening',
-      ok: mismatched.length === 0,
-      severity: 'warning',
-      title: 'स्थिर सम्पत्तिको सुरु मूल्य = गत वर्षको खुद मूल्य (Opening WDV = last year net block)',
-      detail:
-        mismatched.length === 0
-          ? 'Every asset opens at last year’s net block.'
-          : mismatched
-              .map((a) => `${a.name}: opening ${rs(a.openingBalance)} vs last year ${rs(a.previousYearNetValue)}`)
-              .join('; '),
-      tab: 'fixedAssets',
-    });
-  }
+  // (10. Opening WDV = last year's net block: now true by construction, since last year's
+  // net block is taken from this year's opening WDV.)
 
   // 11–12. Daybook vs balance-sheet cash
   const daybookHasEntries =

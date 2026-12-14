@@ -11,6 +11,9 @@ import { BLANK_AUDIT_TEMPLATE } from '../data/sampleAudits';
  *   Reserves: 0 + 300,000 − drawings 50,000 = 250,000; equity = capital 500,000 + 250,000 = 750,000
  *   Assets: net block 150,000 + cash 430,000 + stock 150,000 + debtors 100,000 − creditors 80,000
  *     = 750,000  → balanced
+ *
+ * Previous year (closing = this year's openings): capital 500,000 = net block 200,000 (this
+ * year's opening WDV) + stock 100,000 + cash 200,000; no trading, so no profit → balanced.
  */
 export function makeBalancedAudit(): AuditData {
   const data: AuditData = structuredClone(BLANK_AUDIT_TEMPLATE);
@@ -23,13 +26,15 @@ export function makeBalancedAudit(): AuditData {
     currentFiscalYear: '2081/82',
     previousFiscalYear: '2080/81',
   };
-  data.capital = { ...data.capital, openingCapital: 500_000, withdrawalsDrawings: 50_000 };
+  data.capital = { ...data.capital, openingCapital: 500_000, withdrawalsDrawings: 50_000, previousYearCapital: 500_000 };
   data.trading = {
     ...data.trading,
     sales: 1_000_000,
     purchases: 600_000,
     openingStock: 100_000,
     closingStock: 150_000,
+    previousYearOpeningStock: 100_000,
+    previousYearClosingStock: 100_000,
     useVatRegisterTotals: false,
   };
   data.adminExpenses = [{ id: 'x', particular: 'Rent', nepaliLabel: 'भाडा', currentYear: 100_000, previousYear: 0 }];
@@ -46,7 +51,7 @@ export function makeBalancedAudit(): AuditData {
       previousYearNetValue: 0,
     },
   ];
-  data.currentAssets = { ...data.currentAssets, cashAndBank: 430_000, sundryDebtors: 100_000 };
+  data.currentAssets = { ...data.currentAssets, cashAndBank: 430_000, sundryDebtors: 100_000, previousYearCashAndBank: 200_000 };
   data.currentLiabilities = { ...data.currentLiabilities, sundryCreditors: 80_000 };
   return data;
 }

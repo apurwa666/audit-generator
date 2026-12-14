@@ -74,7 +74,7 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
                 <tr className="bg-slate-100 font-bold">
                   <td className="py-1 px-3 border-r border-slate-700 font-sans">Total Reserve and Surplus</td>
                   <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(report.closingReservesAndSurplusCurrent)}</td>
-                  <td className="py-1 px-3 text-right">{formatNPR(report.closingReservesAndSurplusPrevious)}</td>
+                  <td className="py-1 px-3 text-right">{formatNPR(report.reservesBuiltUpPrevious)}</td>
                 </tr>
               </tbody>
             </table>

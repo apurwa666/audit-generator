@@ -16,9 +16,14 @@ export function getFixedAssetAdditions(asset: AuditData['fixedAssets'][number]):
   return (asset.additionsFirstHalf || 0) + (asset.additionsSecondHalf || 0) + (asset.additionsThirdHalf || 0);
 }
 
-/** Last year's depreciation rate of an asset; when not entered, the same as this year's. */
-export function getPreviousYearRate(asset: FixedAssetItem): number {
-  return asset.previousYearRatePercent || asset.ratePercent;
+/**
+ * Last year's figures for one asset. Last year closed at this year's opening WDV, and the
+ * depreciation charged last year is typed per asset, so the base was their sum.
+ */
+export function getPreviousYearFixedAssetAmounts(asset: FixedAssetItem) {
+  const netBookValue = asset.openingBalance || 0;
+  const depreciation = asset.previousYearDepreciation || 0;
+  return { depreciationBase: netBookValue + depreciation, depreciation, netBookValue };
 }
 
 export function calculateFixedAssetAmounts(
@@ -144,13 +149,11 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     totalDepreciationCurrent += figures.depreciation;
     totalFixedAssetsNetBlockCurrent += figures.netBookValue;
 
-    // Comparative net book value is supplied directly for the prior year.
-    totalFixedAssetsNetBlockPrevious += asset.previousYearNetValue || 0;
+    // Last year closed at this year's opening WDV; its depreciation is typed per asset.
+    const previous = getPreviousYearFixedAssetAmounts(asset);
+    totalFixedAssetsNetBlockPrevious += previous.netBookValue;
+    totalDepreciationPrevious += previous.depreciation;
   });
-
-  // Prior-year depreciation cannot be derived from closing net book value alone, so it is
-  // entered (or carried by "Start next fiscal year") rather than invented.
-  totalDepreciationPrevious = data.previousYear?.depreciation || 0;
 
   // 3. Trading & Cost of Goods Sold. Mirrors workbook: opening stock + purchases + direct costs - closing stock.\n  // Do not clamp COGS at zero: that hides inconsistent/negative stock movements which should be reviewed.
   const costOfGoodsAvailableCurrent =
@@ -282,7 +285,10 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     netProfitAfterTaxCurrent -
     (data.capital.withdrawalsDrawings || 0);
 
-  const closingReservesAndSurplusPrevious =
+  // Last year's closing reserve on the balance sheet is this year's opening surplus.
+  const closingReservesAndSurplusPrevious = data.reserves.openingSurplus || 0;
+  // The same figure built up from last year's figures, for Schedule 2 and the cross-check.
+  const reservesBuiltUpPrevious =
     (data.reserves.previousYearOpeningSurplus || 0) +
     netProfitAfterTaxPrevious -
     (data.previousYear?.drawings || 0);
@@ -441,6 +447,7 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     totalProprietorFundPrevious,
     closingReservesAndSurplusCurrent,
     closingReservesAndSurplusPrevious,
+    reservesBuiltUpPrevious,
     totalEquityCurrent,
     totalEquityPrevious,
 

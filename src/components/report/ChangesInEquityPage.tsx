@@ -146,9 +146,11 @@ export const ChangesInEquityPage: React.FC<ReportPageProps> = ({ data, report, c
                 <td className="py-1.5 px-3 border-r border-slate-600 font-sans">Ending Equity Balance</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-600">{formatNPR(report.totalProprietorFundPrevious)}</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-600">
-                  {formatNPR(report.closingReservesAndSurplusPrevious)}
+                  {formatNPR(report.reservesBuiltUpPrevious)}
                 </td>
-                <td className="py-1.5 px-3 text-right font-bold">{formatNPR(report.totalEquityPrevious)}</td>
+                <td className="py-1.5 px-3 text-right font-bold">
+                  {formatNPR(report.totalProprietorFundPrevious + report.reservesBuiltUpPrevious)}
+                </td>
               </tr>
             </tbody>
           </table>

@@ -123,7 +123,7 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
         ...asset,
         openingBalance: closing,
         previousYearNetValue: closing,
-        previousYearRatePercent: asset.ratePercent,
+        previousYearDepreciation: round2(calculateFixedAssetAmounts(asset).depreciation),
         additionsFirstHalf: 0,
         additionsSecondHalf: 0,
         additionsThirdHalf: 0,

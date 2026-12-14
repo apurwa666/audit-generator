@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateAuditReport,
   calculateFixedAssetAmounts,
+  getPreviousYearFixedAssetAmounts,
   calculateVatRunningPayable,
   getConfirmedVatOpening,
   getSalesVat,
@@ -163,19 +164,30 @@ describe('income tax', () => {
 describe('previous-year comparatives', () => {
   it('uses last year’s depreciation, tax provision and drawings', () => {
     const data = makeBalancedAudit();
+    data.fixedAssets[0].previousYearDepreciation = 30_000;
     data.trading.previousYearSales = 800_000;
     data.trading.previousYearPurchases = 500_000;
     data.reserves.previousYearOpeningSurplus = 10_000;
-    data.previousYear = { depreciation: 30_000, taxProvision: 20_000, drawings: 15_000 };
+    data.previousYear = { depreciation: 0, taxProvision: 20_000, drawings: 15_000 };
 
     const r = calculateAuditReport(data);
     expect(r.totalDepreciationPrevious).toBe(30_000);
     expect(r.profitBeforeTaxPrevious).toBe(800_000 - 500_000 - 30_000);
     expect(r.calculatedTaxLiabilityPrevious).toBe(20_000);
     expect(r.netProfitAfterTaxPrevious).toBe(250_000);
-    expect(r.closingReservesAndSurplusPrevious).toBe(10_000 + 250_000 - 15_000);
+    expect(r.reservesBuiltUpPrevious).toBe(10_000 + 250_000 - 15_000);
+    // On the balance sheet, last year's reserve is this year's opening surplus.
+    expect(r.closingReservesAndSurplusPrevious).toBe(data.reserves.openingSurplus);
     // Last year's tax provision is a liability in the comparative balance sheet.
     expect(r.totalCurrentLiabilitiesPrevious).toBe(20_000);
+  });
+
+  it('takes last year’s net block from this year’s opening WDV, and adds its depreciation for the base', () => {
+    const data = makeBalancedAudit(); // furniture opens at 200,000
+    data.fixedAssets[0].previousYearDepreciation = 50_000;
+    const r = calculateAuditReport(data);
+    expect(r.totalFixedAssetsNetBlockPrevious).toBe(200_000);
+    expect(getPreviousYearFixedAssetAmounts(data.fixedAssets[0])).toEqual({ depreciationBase: 250_000, depreciation: 50_000, netBookValue: 200_000 });
   });
 
   it('treats a missing previousYear block (older saves) as zero', () => {

@@ -131,9 +131,12 @@ describe('rollForwardToNextYear', () => {
     expect(rolled.vatOutstandingPayable).toBe(0);
   });
 
-  it('keeps each asset’s rate as last year’s rate', () => {
+  it('carries each asset’s depreciation into last year’s depreciation', () => {
     const data = makeBalancedAudit();
     const rolled = rollForwardToNextYear(data, calculateAuditReport(data));
-    rolled.fixedAssets.forEach((a, i) => expect(a.previousYearRatePercent).toBe(data.fixedAssets[i].ratePercent));
+    expect(rolled.fixedAssets[0].previousYearDepreciation).toBe(50_000); // 200,000 @ 25%
+    const r = calculateAuditReport(rolled);
+    expect(r.totalDepreciationPrevious).toBe(50_000);
+    expect(r.totalFixedAssetsNetBlockPrevious).toBe(150_000); // = new opening WDV
   });
 });

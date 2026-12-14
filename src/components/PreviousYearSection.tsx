@@ -56,7 +56,6 @@ export const PreviousYearSection: React.FC<PreviousYearSectionProps> = ({ data, 
     { id: 'py-misc-income', label: 'Miscellaneous Income (अन्य आम्दानी)', value: data.otherIncome.previousYearMiscellaneousIncome, set: otherIncome('previousYearMiscellaneousIncome') },
     { id: 'py-interest', label: 'Interest on Loan (ऋणको ब्याज)', value: data.finance.previousYearInterestOnLoan, set: finance('previousYearInterestOnLoan') },
     { id: 'py-bank-charges', label: 'Bank Charges (बैंक शुल्क)', value: data.finance.previousYearBankCharges, set: finance('previousYearBankCharges') },
-    { id: 'py-depreciation', label: 'Depreciation (ह्रासकट्टी)', value: previousYear.depreciation, set: prev('depreciation') },
     { id: 'py-tax', label: 'Income Tax Provision (आयकर व्यवस्था)', value: previousYear.taxProvision, set: prev('taxProvision'), hint: 'Also shown under current liabilities' },
   ];
 
@@ -193,7 +192,18 @@ export const PreviousYearSection: React.FC<PreviousYearSectionProps> = ({ data, 
         </dl>
       </section>
 
-      {card('Profit & Loss', 'Trading account, other income and charges', profitAndLoss, total('Profit before tax', report.profitBeforeTaxPrevious))}
+      {card(
+        'Profit & Loss',
+        'Trading account, other income and charges. Depreciation is typed per asset on the Fixed Assets tab.',
+        profitAndLoss,
+        <>
+          <div className="mt-5 flex items-center justify-between rounded-lg border border-dashed border-[#d4ddd7] px-4 py-2.5 text-sm text-[#4d6158]">
+            <span>Depreciation (ह्रासकट्टी), from the Fixed Assets tab</span>
+            <span className="font-mono">रु. {formatNPR(report.totalDepreciationPrevious)}</span>
+          </div>
+          {total('Profit before tax', report.profitBeforeTaxPrevious)}
+        </>
+      )}
 
       {data.adminExpenses.length > 0 && (
         <section className="bg-white rounded-2xl border border-[#e3e8e2] p-5 sm:p-6">
@@ -216,26 +226,6 @@ export const PreviousYearSection: React.FC<PreviousYearSectionProps> = ({ data, 
 
       {card('Capital & Reserves', 'Proprietor’s capital and retained earnings', equity, total('Total equity', report.totalEquityPrevious))}
 
-      {data.fixedAssets.length > 0 && (
-        <section className="bg-white rounded-2xl border border-[#e3e8e2] p-5 sm:p-6">
-          <h3 className="text-lg font-semibold text-[#18382e]">Fixed Assets: Net Block (स्थिर सम्पत्ति खुद मूल्य)</h3>
-          <p className="mt-0.5 mb-5 text-sm text-[#7b8982]">
-            Closing written-down value of each asset. This year's opening WDV should match.
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-5 gap-y-4">
-            {data.fixedAssets.map((a) =>
-              renderField({
-                id: `py-asset-${a.id}`,
-                label: a.name || 'Asset',
-                value: a.previousYearNetValue,
-                set: (v) =>
-                  onChange({ fixedAssets: data.fixedAssets.map((x) => (x.id === a.id ? { ...x, previousYearNetValue: v } : x)) }),
-              })
-            )}
-          </div>
-          {total('Total net block', report.totalFixedAssetsNetBlockPrevious)}
-        </section>
-      )}
 
       {card('Current Assets', 'Year-end balances', currentAssets, total('Total current assets', report.totalCurrentAssetsPrevious))}
       {card(

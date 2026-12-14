@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import { AuditData, CalculatedReport, DaybookEntry, DaybookMonthData } from '../types/audit';
 import { calculateAllDaybookMonths, calculateDaybook, getDefaultDaybookData, isDaybookEntryFilled } from './daybookCalculations';
-import { calculateFixedAssetAmounts, calculateVatRunningPayable, getConfirmedVatOpening, getFixedAssetAdditions, getPreviousYearRate, getSalesVat, getPurchaseVat } from './auditCalculations';
+import { calculateFixedAssetAmounts, calculateVatRunningPayable, getConfirmedVatOpening, getFixedAssetAdditions, getPreviousYearFixedAssetAmounts, getSalesVat, getPurchaseVat } from './auditCalculations';
 import { formatBsDateLong } from './nepaliDate';
 
 export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
@@ -162,7 +162,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['Add: Fresh Capital Introduced', data.capital.previousYearAdditional || 0, 0, data.capital.previousYearAdditional || 0],
     ['Net Profit for Previous Year', 0, report.netProfitAfterTaxPrevious, report.netProfitAfterTaxPrevious],
     ['Less: Proprietor Drawings', 0, -(data.previousYear?.drawings || 0), -(data.previousYear?.drawings || 0)],
-    ['Ending Equity Balance', report.totalProprietorFundPrevious, report.closingReservesAndSurplusPrevious, report.totalEquityPrevious]
+    ['Ending Equity Balance', report.totalProprietorFundPrevious, report.reservesBuiltUpPrevious, report.totalProprietorFundPrevious + report.reservesBuiltUpPrevious]
   ];
   const wsEquity = XLSX.utils.aoa_to_sheet(equityRows);
   XLSX.utils.book_append_sheet(wb, wsEquity, 'Equity (पूँजी परिवर्तन)');
@@ -173,7 +173,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['SCHEDULE 4: FIXED ASSETS & DEPRECIATION (स्थिर सम्पत्ति तथा ह्रासकट्टी विवरण)'],
     [`Under Income Tax Act, 2058 (आयकर ऐन, २०५८ बमोजिम) as at ${periodEnd}`],
     [''],
-    ['Particulars (विवरण)', 'Block (वर्ग)', 'Opening Balance (सुरु मौज्दात)', 'Additions (थप)', 'Disposals (बिक्री/कट्टी)', 'Total for Depreciation', 'Rate %', 'Prev. Year Rate %', 'Depreciation Amount (ह्रासकट्टी)', 'Net Block / Closing Balance (खुद मौज्दात)'],
+    ['Particulars (विवरण)', 'Block (वर्ग)', 'Opening Balance (सुरु मौज्दात)', 'Additions (थप)', 'Disposals (बिक्री/कट्टी)', 'Total for Depreciation', 'Rate %', 'Depreciation Amount (ह्रासकट्टी)', 'Net Block / Closing Balance (खुद मौज्दात)'],
   ];
 
   data.fixedAssets.forEach(fa => {
@@ -190,7 +190,6 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
       fa.disposalsDuringYear as any,
       forDepr as any,
       `${fa.ratePercent}%` as any,
-      `${getPreviousYearRate(fa)}%` as any,
       deprAmt as any,
       net as any
     ]);
@@ -203,10 +202,18 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     data.fixedAssets.reduce((s, a) => s + a.disposalsDuringYear, 0) as any,
     '' as any,
     '' as any,
-    '' as any,
     report.totalDepreciationCurrent as any,
     report.totalFixedAssetsNetBlockCurrent as any
   ]);
+
+  // Previous year: closed at this year's opening WDV; base = that + last year's depreciation.
+  faRows.push([''] as any, [`F.Y. ${data.client.previousFiscalYear} (Previous Year / अघिल्लो वर्ष)`] as any,
+    ['Particulars (विवरण)', 'Total for Depreciation', 'Depreciation Amount (ह्रासकट्टी)', 'Net Block / Closing Balance (खुद मौज्दात)'] as any);
+  data.fixedAssets.forEach((fa) => {
+    const prev = getPreviousYearFixedAssetAmounts(fa);
+    faRows.push([fa.name, prev.depreciationBase, prev.depreciation, prev.netBookValue] as any);
+  });
+  faRows.push(['TOTAL (कुल)', report.totalFixedAssetsNetBlockPrevious + report.totalDepreciationPrevious, report.totalDepreciationPrevious, report.totalFixedAssetsNetBlockPrevious] as any);
   const wsFA = XLSX.utils.aoa_to_sheet(faRows);
   XLSX.utils.book_append_sheet(wb, wsFA, 'Fixed Assets (स्थिर सम्पत्ति)');
 
@@ -261,7 +268,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['Opening Surplus', data.reserves.openingSurplus, data.reserves.previousYearOpeningSurplus],
     ['Add: Current Year Net Profit After Tax', report.netProfitAfterTaxCurrent, report.netProfitAfterTaxPrevious],
     ['Less: Proprietor Drawings', -(data.capital.withdrawalsDrawings || 0), -(data.previousYear?.drawings || 0)],
-    ['Total Reserves & Surplus', report.closingReservesAndSurplusCurrent, report.closingReservesAndSurplusPrevious],
+    ['Total Reserves & Surplus', report.closingReservesAndSurplusCurrent, report.reservesBuiltUpPrevious],
     [''],
     ['SCHEDULE 3: LONG TERM LIABILITIES (दीर्घकालीन ऋण दायित्व)'],
     ['Long-Term Bank Loan', data.nonCurrentLiabilities.longTermBankLoans, data.nonCurrentLiabilities.previousYearLongTermBankLoans],

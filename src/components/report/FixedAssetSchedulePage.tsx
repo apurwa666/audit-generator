@@ -1,5 +1,5 @@
 import React from 'react';
-import { calculateFixedAssetAmounts, formatNPR, getFixedAssetAdditions, getPreviousYearRate } from '../../utils/auditCalculations';
+import { calculateFixedAssetAmounts, formatNPR, getFixedAssetAdditions, getPreviousYearFixedAssetAmounts } from '../../utils/auditCalculations';
 import { ReportPageProps } from './reportContext';
 
 /** Schedule 3: fixed assets and depreciation. */
@@ -20,6 +20,7 @@ export const FixedAssetSchedulePage: React.FC<ReportPageProps> = ({ data, report
           </p>
         </div>
 
+        <h4 className="text-xs font-bold font-sans text-slate-900 mb-1">F.Y. {currentFY}</h4>
         <table className="w-full border-collapse border border-slate-800 text-[11px] font-sans">
           <thead>
             <tr className="bg-slate-100 border-b border-slate-800 font-bold">
@@ -28,14 +29,7 @@ export const FixedAssetSchedulePage: React.FC<ReportPageProps> = ({ data, report
               <th className="py-2 px-2 text-right border-r border-slate-800">Additions</th>
               <th className="py-2 px-2 text-right border-r border-slate-800">Disposal</th>
               <th className="py-2 px-2 text-right border-r border-slate-800">For Depreciation</th>
-              <th className="py-2 px-1 text-center border-r border-slate-800 w-14">
-                Rate %
-                <div className="font-normal text-[9px]">F.Y. {currentFY}</div>
-              </th>
-              <th className="py-2 px-1 text-center border-r border-slate-800 w-14">
-                Rate %
-                <div className="font-normal text-[9px]">F.Y. {prevFY}</div>
-              </th>
+              <th className="py-2 px-1 text-center border-r border-slate-800 w-12">Rate %</th>
               <th className="py-2 px-2 text-right border-r border-slate-800">Depreciation</th>
               <th className="py-2 px-2 text-right">Net Value</th>
             </tr>
@@ -59,7 +53,6 @@ export const FixedAssetSchedulePage: React.FC<ReportPageProps> = ({ data, report
                   <td className="py-1.5 px-2 text-right border-r border-slate-800">{formatNPR(asset.disposalsDuringYear)}</td>
                   <td className="py-1.5 px-2 text-right border-r border-slate-800 font-semibold">{formatNPR(forDepr)}</td>
                   <td className="py-1.5 px-1 text-center border-r border-slate-800">{asset.ratePercent}%</td>
-                  <td className="py-1.5 px-1 text-center border-r border-slate-800">{getPreviousYearRate(asset)}%</td>
                   <td className="py-1.5 px-2 text-right border-r border-slate-800 font-semibold text-slate-950">{formatNPR(depr)}</td>
                   <td className="py-1.5 px-2 text-right font-bold text-slate-950">{formatNPR(net)}</td>
                 </tr>
@@ -85,13 +78,49 @@ export const FixedAssetSchedulePage: React.FC<ReportPageProps> = ({ data, report
                 )}
               </td>
               <td className="py-2 px-1 text-center border-r border-slate-800">-</td>
-              <td className="py-2 px-1 text-center border-r border-slate-800">-</td>
               <td className="py-2 px-2 text-right border-r border-slate-800">
                 {formatNPR(report.totalDepreciationCurrent)}
               </td>
               <td className="py-2 px-2 text-right font-bold">
                 {formatNPR(report.totalFixedAssetsNetBlockCurrent)}
               </td>
+            </tr>
+          </tbody>
+        </table>
+
+        {/* Previous year: closed at this year's opening WDV; base = that + last year's depreciation */}
+        <h4 className="text-xs font-bold font-sans text-slate-900 mt-6 mb-1">F.Y. {prevFY} (Previous Year / अघिल्लो वर्ष)</h4>
+        <table className="w-full border-collapse border border-slate-800 text-[11px] font-sans">
+          <thead>
+            <tr className="bg-slate-100 border-b border-slate-800 font-bold">
+              <th className="py-2 px-2 text-left border-r border-slate-800">Particulars (सम्पत्ति विवरण)</th>
+              <th className="py-2 px-2 text-right border-r border-slate-800">For Depreciation</th>
+              <th className="py-2 px-2 text-right border-r border-slate-800">Depreciation</th>
+              <th className="py-2 px-2 text-right">Net Value</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-300 font-mono">
+            {data.fixedAssets.map((asset) => {
+              const prev = getPreviousYearFixedAssetAmounts(asset);
+              return (
+                <tr key={asset.id}>
+                  <td className="py-1.5 px-2 border-r border-slate-800 font-sans">
+                    <div className="font-bold text-slate-900">{asset.name}</div>
+                    <div className="text-[10px] text-slate-500">{asset.nepaliName}</div>
+                  </td>
+                  <td className="py-1.5 px-2 text-right border-r border-slate-800 font-semibold">{formatNPR(prev.depreciationBase)}</td>
+                  <td className="py-1.5 px-2 text-right border-r border-slate-800 font-semibold text-slate-950">{formatNPR(prev.depreciation)}</td>
+                  <td className="py-1.5 px-2 text-right font-bold text-slate-950">{formatNPR(prev.netBookValue)}</td>
+                </tr>
+              );
+            })}
+            <tr className="bg-slate-200 font-bold border-t-2 border-b-2 border-slate-900 text-slate-950">
+              <td className="py-2 px-2 border-r border-slate-800 font-sans">TOTAL FIXED ASSETS (कुल)</td>
+              <td className="py-2 px-2 text-right border-r border-slate-800">
+                {formatNPR(report.totalFixedAssetsNetBlockPrevious + report.totalDepreciationPrevious)}
+              </td>
+              <td className="py-2 px-2 text-right border-r border-slate-800">{formatNPR(report.totalDepreciationPrevious)}</td>
+              <td className="py-2 px-2 text-right font-bold">{formatNPR(report.totalFixedAssetsNetBlockPrevious)}</td>
             </tr>
           </tbody>
         </table>

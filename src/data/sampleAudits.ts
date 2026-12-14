@@ -93,6 +93,7 @@ export const SAMPLE_D2_NS_STEEL: AuditData = {
       totalAdditions: 0,
       disposalsDuringYear: 0,
       previousYearNetValue: 44494.0,
+      previousYearDepreciation: 11123.5, // 25% of 44,494.00 → closed at 33,370.50
     },
     {
       id: 'fa-2',

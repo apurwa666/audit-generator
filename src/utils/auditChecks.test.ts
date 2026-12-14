@@ -65,9 +65,7 @@ describe('runAuditChecks', () => {
     const data = makeBalancedAudit();
     data.trading.previousYearClosingStock = 90_000; // opening stock is 100,000
     data.capital.previousYearCapital = 450_000; // opening capital is 500,000
-    data.fixedAssets[0].previousYearNetValue = 180_000; // opening WDV is 200,000
-    expect(failingIds(data)).toEqual(expect.arrayContaining(['opening-stock', 'opening-capital', 'fixed-asset-opening']));
-    expect(check(data, 'fixed-asset-opening')?.detail).toContain('Furniture & Fixtures');
+    expect(failingIds(data)).toEqual(expect.arrayContaining(['opening-stock', 'opening-capital']));
   });
 
   it('flags negative cost of goods sold', () => {

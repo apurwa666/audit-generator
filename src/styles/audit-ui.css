@@ -204,9 +204,6 @@
   .audit-workspace .fa-grid input[type='number'] {
     min-width: 8.5rem;
   }
-  .audit-workspace .fa-grid input[aria-label^='Previous year depreciation rate'] {
-    min-width: 4.5rem;
-  }
   .audit-workspace .fa-grid tbody td:nth-child(2) input {
     min-width: 13rem;
   }
