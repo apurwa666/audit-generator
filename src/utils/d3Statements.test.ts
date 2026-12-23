@@ -32,7 +32,7 @@ function makeD3Audit(): AuditData {
     openingBalance: 10_000,
   });
   data.capital = { ...data.capital, previousYearCapital: 510_000 }; // the software was there last year too
-  data.d3 = { currentInvestments: 20_000, employeeBenefitsPayable: 5_000, nonCurrentProvisions: 3_000 };
+  data.d3 = { currentInvestments: 20_000, employeeBenefitsPayable: 5_000, currentProvisions: 3_000 };
   data.finance = { ...data.finance, interestOnLoan: 4_000, bankCharges: 1_000 };
   data.currentLiabilities = { ...data.currentLiabilities, bankOverdraft: 30_000 };
   // Balance it: profit falls by interest + charges (5,000) and rises by software net of amortisation;

@@ -500,11 +500,7 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     profitBeforeTax: profitBeforeTaxCurrent,
     depreciation: totalDepreciationCurrent,
     currentAssetsChange: (totalCurrentAssetsPrevious - cashPrevious) - (totalCurrentAssetsCurrent - cashCurrent),
-    // Payables (without the tax provision), plus non-current employee benefits and provisions.
-    currentLiabilitiesChange:
-      totalPayablesCurrent - totalPayablesPrevious +
-      ((d3.employeeBenefitLiabilities || 0) + (d3.nonCurrentProvisions || 0)) -
-      ((d3.previousYearEmployeeBenefitLiabilities || 0) + (d3.previousYearNonCurrentProvisions || 0)),
+    currentLiabilitiesChange: totalPayablesCurrent - totalPayablesPrevious,
     otherCurrentAssetsChange: cf.otherCurrentAssetsChange || 0,
     taxPaid: cf.taxPaid || 0,
     purchaseOfFixedAssets: totalFixedAssetAdditions,
