@@ -13,7 +13,7 @@ export const AuditorReportPages: React.FC<ReportPageProps> = ({ data, report, cu
         <div className="border-b-2 border-slate-900 pb-4 mb-6 flex justify-between items-start">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-950 font-sans uppercase">
-              {data.auditor.firmName || 'Narayan Sedhai Associates'}
+              {data.auditor.firmName || '[Audit Firm Name]'}
             </h1>
             <p className="text-xs text-slate-700 font-sans mt-0.5">
               ICAN Regd. No. {data.auditor.icanRegdNo || 'RA5613'} • COP No: {data.auditor.copNo || '858 "C"'}

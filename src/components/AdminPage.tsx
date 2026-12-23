@@ -382,7 +382,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </div>
               <h3 className="font-bold text-base text-white">निर्माण सामग्री / सप्लायर्स फर्म (Contracting & Suppliers)</h3>
               <p className="text-xs text-slate-400 mt-1">
-                उदाहरण: मे. साझा निर्माण सामग्री सप्लायर्स (Sajha Nirman Samagri Suppliers)
+                उदाहरण: मे. उदाहरण निर्माण सप्लायर्स (Example Construction Suppliers)
               </p>
               <ul className="mt-3 space-y-1.5 text-xs text-slate-300">
                 <li>• Note 3: NAS for MEs (साना संस्थाको लागि लेखामान) Disclosures</li>

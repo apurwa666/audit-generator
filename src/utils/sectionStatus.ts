@@ -45,13 +45,15 @@ function hasEntries(tab: AuditTab, data: AuditData, report: CalculatedReport): b
       return data.vatReconciliation.some((m) => any(m.taxableSales, m.taxablePurchase, m.discountedSales, m.discountedPurchase));
     case 'cashFlow':
       return Object.values(data.cashFlowInputs ?? {}).some((v) => (v || 0) !== 0);
+    case 'd3Notes':
+      return Object.values(data.d3 ?? {}).some((v) => (v || 0) !== 0) || data.adminExpenses.some((e) => e.category === 'employee');
     case 'tax':
     case 'report':
       return report.totalIncomeCurrent !== 0;
   }
 }
 
-const OPTIONAL: AuditTab[] = ['daybook', 'previousYear', 'cashFlow'];
+const OPTIONAL: AuditTab[] = ['daybook', 'previousYear', 'cashFlow', 'd3Notes'];
 
 export function getSectionStatuses(
   tabs: AuditTab[],

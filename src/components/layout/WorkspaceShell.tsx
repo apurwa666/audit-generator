@@ -18,7 +18,7 @@ import { SectionStatus } from '../../utils/sectionStatus';
 import { FontSize } from '../../utils/uiScale';
 import { MenuButton, MenuItem } from '../ui/MenuButton';
 import { AppSidebar, Brand, SIDEBAR_OFFSET, SidebarLink } from './AppSidebar';
-import { AUDIT_STEPS, stepFor } from './auditSteps';
+import { stepFor, stepsFor } from './auditSteps';
 import { StatusBadge } from './StatusBadge';
 
 interface WorkspaceShellProps {
@@ -123,7 +123,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           Audit steps (चरणहरू)
         </div>
         <ol className="space-y-0.5">
-          {AUDIT_STEPS.map((s, i) => {
+          {stepsFor(data.auditTemplateType).map((s, i) => {
             const active = s.id === activeTab;
             return (
               <li key={s.id}>
@@ -256,7 +256,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               onChange={(e) => onSelectTab(e.target.value as AuditTab)}
               className="min-w-0 flex-1 rounded-lg border border-[#cbd8d3] bg-white px-3 py-2 text-sm font-semibold text-[#18352d]"
             >
-              {AUDIT_STEPS.map((s, i) => (
+              {stepsFor(data.auditTemplateType).map((s, i) => (
                 <option key={s.id} value={s.id}>
                   {i + 1}. {s.english} ({s.nepali}) — {statuses[s.id].label}
                 </option>

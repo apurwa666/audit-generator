@@ -15,7 +15,7 @@ export interface ClientProfile {
   entityName: string; // e.g., N.S. Steel Furniture Center
   proprietorName: string; // e.g., Netra Prasad Sharma
   businessType: string; // e.g., '१. प्राकृतिक व्यक्ति तथा एकल फार्म (Individual & Sole Proprietorship)', etc.
-  panNo: string; // e.g., 603363193
+  panNo: string; // 9-digit PAN
   regdNo: string; // e.g., 12345/075/076
   regdDate: string; // e.g., 2072-04-27
   address: string; // e.g., Tikathali, Lalitpur / Kathmandu
@@ -67,6 +67,29 @@ export interface AdminExpenseItem {
   nepaliLabel: string; // e.g., लेखापरीक्षण खर्च
   currentYear: number;
   previousYear: number;
+  /** D3 grouping: "employee" goes to Employee Benefit Expenses (3.20), anything else to Other Expenditure (3.22). */
+  category?: 'employee' | 'other';
+}
+
+/**
+ * Balances the D3 (NAS for MEs) statements show that D2 has no field for. All are included in
+ * the balance sheet totals in both formats; D2 shows them only when they are not zero.
+ */
+export interface D3Balances {
+  investmentProperty?: number; // 3.2
+  previousYearInvestmentProperty?: number;
+  nonCurrentReceivables?: number; // Other Receivables (non-current)
+  previousYearNonCurrentReceivables?: number;
+  currentInvestments?: number; // 3.3
+  previousYearCurrentInvestments?: number;
+  employeeBenefitLiabilities?: number; // 3.10, non-current
+  previousYearEmployeeBenefitLiabilities?: number;
+  nonCurrentProvisions?: number; // 3.11
+  previousYearNonCurrentProvisions?: number;
+  employeeBenefitsPayable?: number; // 3.15, current
+  previousYearEmployeeBenefitsPayable?: number;
+  currentProvisions?: number; // 3.16
+  previousYearCurrentProvisions?: number;
 }
 
 /**
@@ -94,6 +117,13 @@ export interface CashFlowInputs {
   previousYearLoanChange?: number; // Financing: Loan increase/(decrease)
   /** Cash and bank at the start of the previous year (the year before last's closing). */
   previousYearOpeningCash?: number;
+  /** D3 layout, previous year only (signed as cash effects). */
+  previousYearReceivablesChange?: number;
+  previousYearInventoriesChange?: number;
+  previousYearPayablesChange?: number;
+  previousYearProvisionsChange?: number;
+  previousYearOtherLiabilitiesChange?: number;
+  previousYearShortTermBorrowingsChange?: number;
 }
 
 export interface AuditData {
@@ -240,6 +270,9 @@ export interface AuditData {
   /** Cash flow statement figures that have to be typed in. */
   cashFlowInputs?: CashFlowInputs;
 
+  /** Balances used by the D3 statements (entered on the D3 Notes step). */
+  d3?: D3Balances;
+
   // Daily Transaction Daybook (Aligned with Nepal Government Framework)
   daybook?: DaybookData;
 
@@ -324,6 +357,9 @@ export interface CalculatedReport {
   totalCurrentLiabilitiesPrevious: number;
   netCurrentAssetsCurrent: number;
   netCurrentAssetsPrevious: number;
+  /** Net block + investment property + non-current receivables. */
+  totalNonCurrentAssetsCurrent: number;
+  totalNonCurrentAssetsPrevious: number;
   /** Schedule 5 total: debtors + VAT receivable + advance income tax (Debtors on the balance sheet). */
   totalReceivablesCurrent: number;
   totalReceivablesPrevious: number;
@@ -474,4 +510,5 @@ export type AuditTab =
   | 'vat'
   | 'tax'
   | 'cashFlow'
+  | 'd3Notes'
   | 'report';

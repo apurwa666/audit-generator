@@ -2,6 +2,7 @@ import { AuditData, CalculatedReport } from '../types/audit';
 import { BLANK_AUDIT_TEMPLATE } from '../data/sampleAudits';
 import { calculateAllDaybookMonths, getDefaultDaybookData, isDaybookEntryFilled } from './daybookCalculations';
 import { calculateFixedAssetAmounts } from './auditCalculations';
+import { d3CashFlow, getD3Figures } from './d3Statements';
 import { fiscalYearEndBs, toAsciiDigits, todayBs } from './nepaliDate';
 
 /**
@@ -31,6 +32,13 @@ const round2 = (n: number) => Math.round((n || 0) * 100) / 100;
  *   entries, year-end balances, UDIN) start empty.
  */
 export function rollForwardToNextYear(data: AuditData, report: CalculatedReport): AuditData {
+  const d3Figures = getD3Figures(data, report);
+  const d3Current = d3CashFlow(data, report, d3Figures).current;
+  const d3 = data.d3 ?? {};
+  const isD3 = data.auditTemplateType === 'D3';
+  // D3 shows current investments under investing; D2 counts them with the other current assets.
+  const investmentsChange = d3Figures.investments.previous - d3Figures.investments.current;
+
   const nextFY = nextFiscalYear(data.client.currentFiscalYear);
   const blank = BLANK_AUDIT_TEMPLATE;
 
@@ -183,7 +191,7 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
     // This year's loss adjustment and cash flow become the previous-year column.
     priorYearLossAdjustment: { current: 0, previousYear: data.priorYearLossAdjustment?.current || 0 },
     cashFlowInputs: {
-      previousYearCurrentAssetsChange: round2(report.cashFlow.current.currentAssetsChange),
+      previousYearCurrentAssetsChange: round2(report.cashFlow.current.currentAssetsChange - (isD3 ? investmentsChange : 0)),
       previousYearCurrentLiabilitiesChange: round2(report.cashFlow.current.currentLiabilitiesChange),
       previousYearOtherCurrentAssetsChange: round2(report.cashFlow.current.otherCurrentAssetsChange),
       previousYearTaxPaid: round2(-report.cashFlow.current.taxPaid),
@@ -191,10 +199,34 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
       previousYearSaleOfFixedAssets: round2(report.cashFlow.current.saleOfFixedAssets),
       previousYearLoansChange: round2(report.cashFlow.current.loansChange),
       previousYearDepositsChange: round2(report.cashFlow.current.depositsChange),
-      previousYearInvestment: round2(report.cashFlow.current.investment),
+      previousYearInvestment: round2(report.cashFlow.current.investment + (isD3 ? investmentsChange : 0)),
       previousYearCapitalChange: round2(report.cashFlow.current.capitalChange),
       previousYearLoanChange: round2(report.cashFlow.current.loanChange),
       previousYearOpeningCash: round2(report.cashFlow.current.openingCash),
+      // The same year in the D3 layout.
+      previousYearReceivablesChange: round2(d3Current.receivablesChange),
+      previousYearInventoriesChange: round2(d3Current.inventoriesChange),
+      previousYearPayablesChange: round2(d3Current.payablesChange),
+      previousYearProvisionsChange: round2(d3Current.provisionsChange),
+      previousYearOtherLiabilitiesChange: round2(d3Current.otherLiabilitiesChange),
+      previousYearShortTermBorrowingsChange: round2(d3Current.shortTermBorrowings),
+    },
+    // Balances start empty; last year's move to the previous-year column (as with the other balances).
+    d3: {
+      investmentProperty: 0,
+      previousYearInvestmentProperty: d3.investmentProperty || 0,
+      nonCurrentReceivables: 0,
+      previousYearNonCurrentReceivables: d3.nonCurrentReceivables || 0,
+      currentInvestments: 0,
+      previousYearCurrentInvestments: d3.currentInvestments || 0,
+      employeeBenefitLiabilities: 0,
+      previousYearEmployeeBenefitLiabilities: d3.employeeBenefitLiabilities || 0,
+      nonCurrentProvisions: 0,
+      previousYearNonCurrentProvisions: d3.nonCurrentProvisions || 0,
+      employeeBenefitsPayable: 0,
+      previousYearEmployeeBenefitsPayable: d3.employeeBenefitsPayable || 0,
+      currentProvisions: 0,
+      previousYearCurrentProvisions: d3.currentProvisions || 0,
     },
 
     daybook,

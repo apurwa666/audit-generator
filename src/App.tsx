@@ -3,7 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { AuditData, AuditTab } from './types/audit';
 import { calculateAuditReport, checkAuditDataCompleteness } from './utils/auditCalculations';
 import { exportAuditToExcel } from './utils/excelExporter';
-import { SAMPLE_D2_NS_STEEL, SAMPLE_D3_SAJHA_NIRMAN, BLANK_AUDIT_TEMPLATE } from './data/sampleAudits';
+import { SAMPLE_D2_NS_STEEL, SAMPLE_D3_MICRO_ENTITY, BLANK_AUDIT_TEMPLATE } from './data/sampleAudits';
 import { getCurrentUser, logoutUser, AppUser } from './utils/authService';
 import { runAuditChecks } from './utils/auditChecks';
 import { nextFiscalYear, rollForwardToNextYear } from './utils/rollForward';
@@ -13,7 +13,7 @@ import { FontSize } from './utils/uiScale';
 
 import { AuditDashboard } from './components/AuditDashboard';
 import { WorkspaceShell } from './components/layout/WorkspaceShell';
-import { AUDIT_TAB_ORDER, stepFor } from './components/layout/auditSteps';
+import { AUDIT_TAB_ORDER, stepFor, stepsFor } from './components/layout/auditSteps';
 import { useDialog } from './components/ui/DialogProvider';
 import { PreviousYearSection } from './components/PreviousYearSection';
 import { FirmClientProfile } from './components/FirmClientProfile';
@@ -25,6 +25,7 @@ import { BalanceSheetInputs } from './components/BalanceSheetInputs';
 import { VatReconciliationSection } from './components/VatReconciliationSection';
 import { TaxComputationSection } from './components/TaxComputationSection';
 import { CashFlowSection } from './components/CashFlowSection';
+import { D3NotesSection } from './components/D3NotesSection';
 import { AuditReportPreview } from './components/AuditReportPreview';
 import { LoginScreen } from './components/LoginScreen';
 import { AdminPage } from './components/AdminPage';
@@ -214,6 +215,11 @@ useEffect(() => {
     setData((prev) => ({ ...prev, ...patch }));
   };
 
+  // The D3 Notes step exists only in the D3 format; leave it if the format changes to D2.
+  useEffect(() => {
+    if (activeTab === 'd3Notes' && data.auditTemplateType !== 'D3') setActiveTab('profile');
+  }, [activeTab, data.auditTemplateType]);
+
   const openTab = (tab: AuditTab) => {
     setActiveTab(tab);
     setShowDashboard(false);
@@ -314,9 +320,10 @@ useEffect(() => {
     exportAuditToExcel(data, report);
   };
 
-  const currentTabIndex = AUDIT_TAB_ORDER.indexOf(activeTab);
-  const prevTab = currentTabIndex > 0 ? AUDIT_TAB_ORDER[currentTabIndex - 1] : null;
-  const nextTab = currentTabIndex < AUDIT_TAB_ORDER.length - 1 ? AUDIT_TAB_ORDER[currentTabIndex + 1] : null;
+  const visibleTabs = stepsFor(data.auditTemplateType).map((s) => s.id);
+  const currentTabIndex = visibleTabs.indexOf(activeTab);
+  const prevTab = currentTabIndex > 0 ? visibleTabs[currentTabIndex - 1] : null;
+  const nextTab = currentTabIndex >= 0 && currentTabIndex < visibleTabs.length - 1 ? visibleTabs[currentTabIndex + 1] : null;
 
   // 1. Not logged in: login screen
   if (!currentUser) {
@@ -429,8 +436,8 @@ useEffect(() => {
           {
             icon: <Files size={18} />,
             label: 'Load D3 sample',
-            description: 'M/S Sajha Nirman Samagri Suppliers',
-            onSelect: () => loadSample(SAMPLE_D3_SAJHA_NIRMAN, 'D3'),
+            description: 'M/S Example Construction Suppliers (made-up)',
+            onSelect: () => loadSample(SAMPLE_D3_MICRO_ENTITY, 'D3'),
           },
         ],
         [
@@ -492,6 +499,17 @@ useEffect(() => {
 
       {activeTab === 'previousYear' && (
         <PreviousYearSection data={data} report={report} onChange={handlePreviousYearFiguresChange} fontSize={fontSize} />
+      )}
+
+      {activeTab === 'd3Notes' && (
+        <D3NotesSection
+          data={data}
+          report={report}
+          onD3Change={(d3) => setData((prev) => ({ ...prev, d3 }))}
+          onAdminExpensesChange={handleAdminExpensesChange}
+          onGoTo={openTab}
+          fontSize={fontSize}
+        />
       )}
 
       {activeTab === 'vat' && (

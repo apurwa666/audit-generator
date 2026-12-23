@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertTriangle, Banknote, CheckCircle2 } from 'lucide-react';
 import { AuditData, CalculatedReport, CashFlowInputs, CashFlowYear } from '../types/audit';
 import { formatNPR } from '../utils/auditCalculations';
+import { D3CashFlowYear, d3CashFlow, getD3Figures } from '../utils/d3Statements';
 import { FontSize, uiScale } from '../utils/uiScale';
 import { NumberInput } from './NumberInput';
 
@@ -32,7 +33,12 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
   const inputs = data.cashFlowInputs ?? {};
   const currentFY = data.client.currentFiscalYear || 'this year';
   const prevFY = data.client.previousFiscalYear || 'previous year';
-  const { current, previous } = report.cashFlow;
+  const isD3 = data.auditTemplateType === 'D3';
+  // D3 prints its own layout; this step follows whichever format the report uses.
+  const shown: { current: CashFlowYear | D3CashFlowYear; previous: CashFlowYear | D3CashFlowYear } = isD3
+    ? d3CashFlow(data, report, getD3Figures(data, report))
+    : report.cashFlow;
+  const { current, previous } = shown;
 
   const set = (key: keyof CashFlowInputs) => (v: number) => onChange({ ...inputs, [key]: v });
 
@@ -111,7 +117,45 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
     },
   ];
 
-  const status = (label: string, y: CashFlowYear) => (
+  const d3PreviousFields: FieldDef[] = [
+    { key: 'previousYearReceivablesChange', label: 'Increase/Decrease In Accounts Receivable', signed: true, hint: 'Negative for an increase' },
+    { key: 'previousYearInventoriesChange', label: 'Increase/Decrease In Inventories', signed: true, hint: 'Negative for an increase' },
+    { key: 'previousYearPayablesChange', label: 'Increase/Decrease In Accounts Payable', signed: true, hint: 'Negative for a decrease' },
+    { key: 'previousYearProvisionsChange', label: 'Increase/Decrease In Provisions', signed: true, hint: 'Negative for a decrease' },
+    { key: 'previousYearOtherLiabilitiesChange', label: 'Increase/Decrease In Other Liabilities', signed: true, hint: 'Negative for a decrease' },
+    { key: 'previousYearTaxPaid', label: 'Income Tax Paid', hint: 'Amount paid; shown in brackets' },
+    { key: 'previousYearSaleOfFixedAssets', label: 'Proceeds From Sale Of PPE' },
+    { key: 'previousYearInvestment', label: 'Investments/Financial Assets sold (bought)', signed: true, hint: signedHint },
+    { key: 'previousYearPurchaseOfFixedAssets', label: 'Acquisition Of PPE', hint: 'Amount paid; shown in brackets' },
+    {
+      key: 'previousYearCapitalChange',
+      label: 'Proceeds From The Issue Of Equity (capital introduced)',
+      signed: true,
+      placeholder: formatNPR(data.capital.previousYearAdditional || 0),
+      hint: 'Left empty, the previous year’s additional investment is used',
+    },
+    { key: 'previousYearLoanChange', label: 'Proceeds/(Repayment) Of Non Current Borrowings', signed: true, hint: 'Negative for a repayment' },
+    { key: 'previousYearShortTermBorrowingsChange', label: 'Proceeds/(Repayment) Of Short Term Borrowings', signed: true, hint: 'Overdraft; negative for a repayment' },
+    {
+      key: 'previousYearOpeningCash',
+      label: `Cash & Cash Equivalents at the start of F.Y. ${prevFY}`,
+      hint: 'The closing cash of the year before',
+    },
+  ];
+
+  const calculatedNow: [string, number][] = isD3
+    ? [
+        ['Increase/Decrease In Accounts Receivable', (current as D3CashFlowYear).receivablesChange],
+        ['Increase/Decrease In Inventories', (current as D3CashFlowYear).inventoriesChange],
+        ['Increase/Decrease In Accounts Payable', (current as D3CashFlowYear).payablesChange],
+        ['Increase/Decrease In Provisions', (current as D3CashFlowYear).provisionsChange],
+      ]
+    : [
+        ['Increase/Decrease in Current Assets (excluding cash)', (current as CashFlowYear).currentAssetsChange],
+        ['Increase/Decrease in Current Liabilities (excluding tax provision)', (current as CashFlowYear).currentLiabilitiesChange],
+      ];
+
+  const status = (label: string, y: CashFlowYear | D3CashFlowYear) => (
     <div
       className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${
         y.isReconciled ? 'bg-[#eff8f1] text-[#1f6b4f]' : 'bg-amber-50 text-amber-900'
@@ -138,6 +182,20 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
   const fieldGrid = (fields: FieldDef[]) => (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-5 gap-y-4">{fields.map(renderField)}</div>
   );
+
+  const d3SummaryRows: [string, (y: D3CashFlowYear) => number, boolean?][] = [
+    ['Profit before tax', (y) => y.profitBeforeTax],
+    ['Cash generated from operation', (y) => y.cashGenerated, true],
+    ['Income tax paid and interest paid', (y) => y.incomeTaxPaid + y.interestPaid],
+    ['Net cash flow from operating activities', (y) => y.operating, true],
+    ['Net cash flow from investing activities', (y) => y.investing, true],
+    ['Net cash flow from financing activities', (y) => y.financing, true],
+    ['Net increase/(decrease) in cash', (y) => y.netIncrease, true],
+    ['Cash at beginning', (y) => y.openingCash],
+    ['Cash at ending (from the cash flow)', (y) => y.closingCash, true],
+    ['Cash on the balance sheet', (y) => y.balanceSheetCash],
+    ['Difference', (y) => y.difference, true],
+  ];
 
   const summaryRows: [string, (y: CashFlowYear) => number, boolean?][] = [
     ['Cashflow before change in working capital', (y) => y.beforeWorkingCapital],
@@ -176,13 +234,12 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
 
       {card(
         `This year: F.Y. ${currentFY}`,
-        'The changes in current assets and liabilities are worked out from the balance sheet.',
+        isD3
+          ? 'The working capital changes are worked out from the balance sheet. Interest and depreciation come from the P&L.'
+          : 'The changes in current assets and liabilities are worked out from the balance sheet.',
         <>
           <dl className="mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {[
-              ['Increase/Decrease in Current Assets (excluding cash)', current.currentAssetsChange],
-              ['Increase/Decrease in Current Liabilities (excluding tax provision)', current.currentLiabilitiesChange],
-            ].map(([label, value]) => (
+            {calculatedNow.map(([label, value]) => (
               <div key={label as string} className="rounded-xl border border-dashed border-[#d4ddd7] bg-[#fbfcfa] px-4 py-3">
                 <dt className="text-xs text-[#7b8982]">{label}, calculated</dt>
                 <dd className="mt-1 font-mono text-base font-semibold text-[#19392e]">रु. {formatNPR(value as number)}</dd>
@@ -196,7 +253,7 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
       {card(
         `Previous year: F.Y. ${prevFY}`,
         'Copy these from last year’s audited cash flow statement. "Start next fiscal year" fills them in.',
-        fieldGrid(previousFields)
+        fieldGrid(isD3 ? d3PreviousFields : previousFields)
       )}
 
       {card(
@@ -212,11 +269,14 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
               </tr>
             </thead>
             <tbody>
-              {summaryRows.map(([label, pick, bold]) => (
+              {(isD3
+                ? d3SummaryRows.map(([label, pick, bold]) => [label, pick(current as D3CashFlowYear), pick(previous as D3CashFlowYear), bold] as const)
+                : summaryRows.map(([label, pick, bold]) => [label, pick(current as CashFlowYear), pick(previous as CashFlowYear), bold] as const)
+              ).map(([label, cur, prev, bold]) => (
                 <tr key={label} className={`border-b border-[#f0f3ef] ${bold ? 'font-semibold text-[#18382e]' : 'text-[#38534a]'}`}>
                   <th scope="row" className="py-2 pr-3 text-left font-[inherit]">{label}</th>
-                  <td className="py-2 px-3 text-right font-mono whitespace-nowrap">{formatNPR(pick(current))}</td>
-                  <td className="py-2 pl-3 text-right font-mono whitespace-nowrap">{formatNPR(pick(previous))}</td>
+                  <td className="py-2 px-3 text-right font-mono whitespace-nowrap">{formatNPR(cur)}</td>
+                  <td className="py-2 pl-3 text-right font-mono whitespace-nowrap">{formatNPR(prev)}</td>
                 </tr>
               ))}
             </tbody>

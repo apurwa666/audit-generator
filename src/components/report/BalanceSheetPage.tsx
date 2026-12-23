@@ -54,12 +54,12 @@ export const BalanceSheetPage: React.FC<ReportPageProps> = ({ data, report, curr
               <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.closingReservesAndSurplusCurrent)}</td>
               <td className="py-1 px-3 text-right">{formatNPR(report.closingReservesAndSurplusPrevious)}</td>
             </tr>
-            {data.nonCurrentLiabilities.longTermBankLoans > 0 && (
+            {(report.totalNonCurrentLiabilitiesCurrent || report.totalNonCurrentLiabilitiesPrevious) !== 0 && (
               <tr>
-                <td className="py-1 px-3 border-r border-slate-800 font-sans">Long Term Loans & Borrowings</td>
+                <td className="py-1 px-3 border-r border-slate-800 font-sans">Long Term Loans, Borrowings & Provisions</td>
                 <td className="py-1 px-2 text-center border-r border-slate-800 font-sans"></td>
-                <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(data.nonCurrentLiabilities.longTermBankLoans)}</td>
-                <td className="py-1 px-3 text-right">{formatNPR(data.nonCurrentLiabilities.previousYearLongTermBankLoans)}</td>
+                <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.totalNonCurrentLiabilitiesCurrent)}</td>
+                <td className="py-1 px-3 text-right">{formatNPR(report.totalNonCurrentLiabilitiesPrevious)}</td>
               </tr>
             )}
             <tr className="bg-slate-100 font-bold border-t border-b border-slate-800">
@@ -93,6 +93,14 @@ export const BalanceSheetPage: React.FC<ReportPageProps> = ({ data, report, curr
               <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.totalFixedAssetsNetBlockCurrent)}</td>
               <td className="py-1 px-3 text-right">{formatNPR(report.totalFixedAssetsNetBlockPrevious)}</td>
             </tr>
+            {(report.totalNonCurrentAssetsCurrent - report.totalFixedAssetsNetBlockCurrent || report.totalNonCurrentAssetsPrevious - report.totalFixedAssetsNetBlockPrevious) !== 0 && (
+              <tr>
+                <td className="py-1 px-3 border-r border-slate-800 font-sans">Other Non-Current Assets (अन्य दीर्घकालीन सम्पत्ति)</td>
+                <td className="py-1 px-2 text-center border-r border-slate-800 font-sans"></td>
+                <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.totalNonCurrentAssetsCurrent - report.totalFixedAssetsNetBlockCurrent)}</td>
+                <td className="py-1 px-3 text-right">{formatNPR(report.totalNonCurrentAssetsPrevious - report.totalFixedAssetsNetBlockPrevious)}</td>
+              </tr>
+            )}
 
             {/* Current Assets */}
             <tr className="font-sans font-semibold text-slate-800">
@@ -124,6 +132,14 @@ export const BalanceSheetPage: React.FC<ReportPageProps> = ({ data, report, curr
               <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(data.currentAssets.loansAndAdvances)}</td>
               <td className="py-1 px-3 text-right">{formatNPR(data.currentAssets.previousYearLoansAndAdvances)}</td>
             </tr>
+            {((data.d3?.currentInvestments || 0) || (data.d3?.previousYearCurrentInvestments || 0)) !== 0 && (
+              <tr>
+                <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Investments (लगानी)</td>
+                <td className="py-1 px-2 text-center border-r border-slate-800 font-sans"></td>
+                <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR((data.d3?.currentInvestments || 0))}</td>
+                <td className="py-1 px-3 text-right">{formatNPR((data.d3?.previousYearCurrentInvestments || 0))}</td>
+              </tr>
+            )}
             <tr className="bg-slate-50 font-bold">
               <td className="py-1 px-3 border-r border-slate-800 font-sans">Total Current Assets (A)</td>
               <td className="py-1 px-2 text-center border-r border-slate-800"></td>
@@ -149,6 +165,14 @@ export const BalanceSheetPage: React.FC<ReportPageProps> = ({ data, report, curr
               <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.calculatedTaxLiabilityCurrent)}</td>
               <td className="py-1 px-3 text-right">{formatNPR(report.calculatedTaxLiabilityPrevious)}</td>
             </tr>
+            {(((data.d3?.employeeBenefitsPayable || 0) + (data.d3?.currentProvisions || 0)) || ((data.d3?.previousYearEmployeeBenefitsPayable || 0) + (data.d3?.previousYearCurrentProvisions || 0))) !== 0 && (
+              <tr>
+                <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Employee Benefits & Provisions</td>
+                <td className="py-1 px-2 text-center border-r border-slate-800 font-sans"></td>
+                <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(((data.d3?.employeeBenefitsPayable || 0) + (data.d3?.currentProvisions || 0)))}</td>
+                <td className="py-1 px-3 text-right">{formatNPR(((data.d3?.previousYearEmployeeBenefitsPayable || 0) + (data.d3?.previousYearCurrentProvisions || 0)))}</td>
+              </tr>
+            )}
             <tr className="bg-slate-50 font-bold">
               <td className="py-1 px-3 border-r border-slate-800 font-sans">Total Current Liabilities (B)</td>
               <td className="py-1 px-2 text-center border-r border-slate-800"></td>

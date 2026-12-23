@@ -3,10 +3,23 @@ import { AuditData, CalculatedReport, CashFlowYear, DaybookEntry, DaybookMonthDa
 import { calculateAllDaybookMonths, calculateDaybook, getDefaultDaybookData, isDaybookEntryFilled } from './daybookCalculations';
 import { calculateFixedAssetAmounts, calculateVatRunningPayable, getConfirmedVatOpening, getFixedAssetAdditions, getPreviousYearFixedAssetAmounts, getSalesVat, getPurchaseVat } from './auditCalculations';
 import { formatBsDateLong } from './nepaliDate';
+import {
+  D3Row,
+  d3CashFlow,
+  d3CashFlowRows,
+  d3EquityRows,
+  d3FinancialPositionRows,
+  d3IncomeRows,
+  d3Notes,
+  getD3Figures,
+} from './d3Statements';
 
 export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   const periodEnd = formatBsDateLong(data.client.reportingPeriodEnd, { withAd: true });
   const wb = XLSX.utils.book_new();
+  const d3 = data.d3 ?? {};
+  const optionalRow = (label: string, current: number, previous: number) =>
+    current || previous ? [[label, '', current, previous]] : [];
 
   // 1. Balance Sheet Sheet
   const bsRows = [
@@ -26,6 +39,11 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['NON-CURRENT LIABILITIES (दीर्घकालीन दायित्व)'],
     ['Long Term Loans & Borrowings (दीर्घकालीन बैंक ऋण)', '', data.nonCurrentLiabilities.longTermBankLoans, data.nonCurrentLiabilities.previousYearLongTermBankLoans],
     ['Other Long-Term Borrowings (अन्य दीर्घकालीन ऋण)', '', data.nonCurrentLiabilities.otherLongTermBorrowings, data.nonCurrentLiabilities.previousYearOtherLongTermBorrowings],
+    ...optionalRow(
+      'Employee Benefit Liabilities & Provisions (non-current)',
+      (d3.employeeBenefitLiabilities || 0) + (d3.nonCurrentProvisions || 0),
+      (d3.previousYearEmployeeBenefitLiabilities || 0) + (d3.previousYearNonCurrentProvisions || 0)
+    ),
     ['Total Non-Current Liabilities', '', report.totalNonCurrentLiabilitiesCurrent, report.totalNonCurrentLiabilitiesPrevious],
     [''],
     ['TOTAL CAPITAL & LIABILITIES (पूँजी तथा दीर्घकालीन दायित्व)', '', report.totalLiabilitiesAndEquityCurrent, report.totalLiabilitiesAndEquityPrevious],
@@ -33,17 +51,28 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['ASSETS (सम्पत्ति)'],
     ['Fixed Assets (स्थिर सम्पत्ति)', '3', report.totalFixedAssetsNetBlockCurrent, report.totalFixedAssetsNetBlockPrevious],
     ['Net Block (खुद मौज्दात)', '', report.totalFixedAssetsNetBlockCurrent, report.totalFixedAssetsNetBlockPrevious],
+    ...optionalRow(
+      'Other Non-Current Assets',
+      report.totalNonCurrentAssetsCurrent - report.totalFixedAssetsNetBlockCurrent,
+      report.totalNonCurrentAssetsPrevious - report.totalFixedAssetsNetBlockPrevious
+    ),
     [''],
     ['CURRENT ASSETS, ADVANCES & DEPOSITS (चालु सम्पत्ति तथा पेश्की)'],
     ['Cash/Bank Balance (नगद तथा बैंक मौज्दात)', '4', data.currentAssets.cashAndBank, data.currentAssets.previousYearCashAndBank],
     ['Inventory (अन्तिम मौज्दात)', '', data.trading.closingStock, data.trading.previousYearClosingStock],
     ['Debtors (असामी तथा पाउनुपर्ने)', '5', report.totalReceivablesCurrent, report.totalReceivablesPrevious],
     ['Loan & Advance (पेश्की तथा धरौटी)', '', data.currentAssets.loansAndAdvances, data.currentAssets.previousYearLoansAndAdvances],
+    ...optionalRow('Investments (लगानी)', d3.currentInvestments || 0, d3.previousYearCurrentInvestments || 0),
     ['Total Current Assets (A)', '', report.totalCurrentAssetsCurrent, report.totalCurrentAssetsPrevious],
     [''],
     ['CURRENT LIABILITIES & PROVISIONS (चालु दायित्व तथा व्यवस्थाहरु)'],
     ['Accounts Payables & Provisions (साहु तथा तिर्नुपर्ने)', '6', report.totalPayablesCurrent, report.totalPayablesPrevious],
     ['Provision for Tax (आयकर व्यवस्था)', '', report.calculatedTaxLiabilityCurrent, report.calculatedTaxLiabilityPrevious],
+    ...optionalRow(
+      'Employee Benefits & Provisions',
+      (d3.employeeBenefitsPayable || 0) + (d3.currentProvisions || 0),
+      (d3.previousYearEmployeeBenefitsPayable || 0) + (d3.previousYearCurrentProvisions || 0)
+    ),
     ['Total Current Liabilities (B)', '', report.totalCurrentLiabilitiesCurrent, report.totalCurrentLiabilitiesPrevious],
     [''],
     ['Net Current Assets (चालु सम्पत्ति - चालु दायित्व) (A - B)', '', report.netCurrentAssetsCurrent, report.netCurrentAssetsPrevious],
@@ -449,6 +478,8 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   const wsDaybook = XLSX.utils.aoa_to_sheet(daybookRows);
   XLSX.utils.book_append_sheet(wb, wsDaybook, 'Daily Daybook (दैनिक खाता)');
 
+  if (data.auditTemplateType === 'D3') addD3Sheets(wb, data, report, periodEnd);
+
   // Generate file name
   const cleanName = (data.client.entityName || 'Audit_Report').replace(/[^a-zA-Z0-9_-]/g, '_');
   const filename = `${cleanName}_Full_Audit_Report_${data.client.currentFiscalYear.replace('/', '-')}.xlsx`;
@@ -493,4 +524,73 @@ function cashFlowRows(report: CalculatedReport): (string | number)[][] {
     row('Cash and Bank Balance', (y) => y.openingCash),
     row('Closing Cash/Bank Balance', (y) => y.closingCash),
   ];
+}
+
+/**
+ * D3 format: the NAS for MEs statements and notes take the place of the D2 statements. The fixed asset,
+ * tax, VAT and daybook sheets stay.
+ */
+function addD3Sheets(wb: XLSX.WorkBook, data: AuditData, report: CalculatedReport, periodEnd: string) {
+  const f = getD3Figures(data, report);
+  const cy = `F.Y. ${data.client.currentFiscalYear} (रु.)`;
+  const py = `F.Y. ${data.client.previousFiscalYear} (रु.)`;
+  const header = (title: string, asAt = false) => [
+    [data.client.entityName.toUpperCase()],
+    [data.client.address],
+    [`PAN: ${data.client.panNo || 'N/A'}`],
+    [title],
+    [`${asAt ? 'As at' : 'For the year ended on'} ${periodEnd}`],
+    [''],
+  ];
+  const isLabel = (r: D3Row) => r.style === 'heading' || r.style === 'subheading';
+  const body = (rows: D3Row[], withNote = true) => [
+    withNote ? ['Particulars', 'Note', cy, py] : ['Particulars', cy, py],
+    ...rows.map((r) =>
+      isLabel(r)
+        ? [r.label]
+        : withNote
+          ? [r.label, r.note ?? '', r.current ?? 0, r.previous ?? 0]
+          : [r.label, r.current ?? 0, r.previous ?? 0]
+    ),
+  ];
+  const sheet = (rows: (string | number)[][], widths: number[]) => {
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = widths.map((wch) => ({ wch }));
+    return ws;
+  };
+
+  const equity = d3EquityRows(data, report, f, `1st Shrawan ${data.client.currentFiscalYear?.split('/')[0] ?? ''}`, periodEnd);
+  const noteRows: (string | number)[][] = [];
+  d3Notes(data, report, f).forEach((note) => {
+    noteRows.push([`${note.id} ${note.title}`], ...body(note.rows, false), ['']);
+  });
+
+  const d3Sheets: [string, XLSX.WorkSheet][] = [
+    ['D3 Financial Position', sheet([...header('STATEMENT OF FINANCIAL POSITION', true), ...body(d3FinancialPositionRows(f))], [48, 8, 20, 20])],
+    ['D3 Income & Expenditure', sheet([...header('STATEMENT OF INCOME & EXPENDITURE'), ...body(d3IncomeRows(f, report))], [48, 8, 20, 20])],
+    [
+      'D3 Changes in Equity',
+      sheet(
+        [
+          ...header('STATEMENT OF CHANGES IN EQUITY'),
+          ['Particulars', 'Share Capital', 'Share Premium', 'Retained Earnings', 'Other Reserves', 'Total'],
+          ...equity.map((r) => [r.label, r.shareCapital, r.sharePremium, r.retainedEarnings, r.otherReserves, r.total]),
+        ],
+        [44, 16, 14, 18, 14, 18]
+      ),
+    ],
+    ['D3 Cash Flow', sheet([...header('STATEMENT OF CASH FLOWS'), ...body(d3CashFlowRows(d3CashFlow(data, report, f)), false)], [56, 20, 20])],
+    ['D3 Notes', sheet([...header('NOTES TO THE FINANCIAL STATEMENTS'), ...noteRows], [48, 20, 20])],
+  ];
+
+  // Drop the D2 statements and put the D3 ones first.
+  const replaced = ['Balance Sheet', 'Trading Account', 'Profit & Loss', 'Cash Flow', 'Equity', 'Schedules'];
+  wb.SheetNames.filter((name) => replaced.some((r) => name.startsWith(r))).forEach((name) => {
+    delete wb.Sheets[name];
+  });
+  const kept = wb.SheetNames.filter((name) => !replaced.some((r) => name.startsWith(r)));
+  d3Sheets.forEach(([name, ws]) => {
+    wb.Sheets[name] = ws;
+  });
+  wb.SheetNames = [...d3Sheets.map(([name]) => name), ...kept];
 }

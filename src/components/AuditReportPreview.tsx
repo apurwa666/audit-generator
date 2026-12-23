@@ -19,6 +19,17 @@ import { TaxComputationPage } from './report/TaxComputationPage';
 import { NotesPage } from './report/NotesPage';
 import { VatReconciliationPage } from './report/VatReconciliationPage';
 import { DaybookAnnex } from './report/DaybookAnnex';
+import {
+  buildD3Props,
+  D3CashFlowPage,
+  D3DisclosuresPage,
+  D3EquityPage,
+  D3FinancialPositionPage,
+  D3IncomePage,
+  D3NoteTablesPage,
+  D3PolicyNotesPage,
+  D3PpeSchedulePage,
+} from './report/D3Pages';
 
 interface AuditReportPreviewProps {
   data: AuditData;
@@ -47,6 +58,7 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
   const isDataComplete = completeness.isComplete;
   const ctx = useMemo(() => buildReportContext(data, report), [data, report]);
   const { currentFormat } = ctx;
+  const d3 = useMemo(() => (currentFormat === 'D3' ? buildD3Props(ctx) : null), [ctx, currentFormat]);
 
   const handlePrint = () => {
     window.print();
@@ -162,24 +174,50 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
         <div className="page-break" />
         <AuditorReportPages {...ctx} />
         <div className="page-break" />
-        <BalanceSheetPage {...ctx} />
-        <div className="page-break" />
-        <TradingAccountPage {...ctx} />
-        <div className="page-break" />
-        <ProfitLossPage {...ctx} />
-        <div className="page-break" />
-        <CashFlowPage {...ctx} />
-        <div className="page-break" />
-        <ChangesInEquityPage {...ctx} />
-        <div className="page-break" />
-        <FixedAssetSchedulePage {...ctx} />
-        <div className="page-break" />
-        <SchedulesPage {...ctx} />
-        <div className="page-break" />
-        <TaxComputationPage {...ctx} />
-        <div className="page-break" />
-        <NotesPage {...ctx} />
-        <div className="page-break" />
+        {d3 ? (
+          <>
+            {/* D3: NAS for Micro Entities statements and numbered notes */}
+            <D3FinancialPositionPage {...d3} />
+            <div className="page-break" />
+            <D3IncomePage {...d3} />
+            <div className="page-break" />
+            <D3EquityPage {...d3} />
+            <div className="page-break" />
+            <D3CashFlowPage {...d3} />
+            <div className="page-break" />
+            <D3PolicyNotesPage {...d3} />
+            <div className="page-break" />
+            <D3PpeSchedulePage {...d3} />
+            <div className="page-break" />
+            <D3NoteTablesPage {...d3} />
+            <div className="page-break" />
+            <D3DisclosuresPage {...d3} />
+            <div className="page-break" />
+            <TaxComputationPage {...ctx} />
+            <div className="page-break" />
+          </>
+        ) : (
+          <>
+            <BalanceSheetPage {...ctx} />
+            <div className="page-break" />
+            <TradingAccountPage {...ctx} />
+            <div className="page-break" />
+            <ProfitLossPage {...ctx} />
+            <div className="page-break" />
+            <CashFlowPage {...ctx} />
+            <div className="page-break" />
+            <ChangesInEquityPage {...ctx} />
+            <div className="page-break" />
+            <FixedAssetSchedulePage {...ctx} />
+            <div className="page-break" />
+            <SchedulesPage {...ctx} />
+            <div className="page-break" />
+            <TaxComputationPage {...ctx} />
+            <div className="page-break" />
+            <NotesPage {...ctx} />
+            <div className="page-break" />
+          </>
+        )}
         <VatReconciliationPage {...ctx} />
         {/* The annex adds its own page break, and only when the daybook has entries. */}
         <DaybookAnnex {...ctx} />

@@ -314,6 +314,9 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const totalEquityCurrent = totalProprietorFundCurrent + closingReservesAndSurplusCurrent;
   const totalEquityPrevious = totalProprietorFundPrevious + closingReservesAndSurplusPrevious;
 
+  // Balances only the D3 statements have their own lines for (0 unless entered).
+  const d3 = data.d3 ?? {};
+
   // 9. Current Assets (Schedule 4, 5, etc.)
   // Synced with the VAT Rec: a negative position is a receivable, a positive one a payable.
   const vatSynced = data.currentAssets.useVatRegisterReceivable;
@@ -327,7 +330,8 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     (data.currentAssets.sundryDebtors || 0) +
     effectiveVatReceivable +
     (data.currentAssets.advanceIncomeTax || 0) +
-    (data.currentAssets.loansAndAdvances || 0);
+    (data.currentAssets.loansAndAdvances || 0) +
+    (d3.currentInvestments || 0);
 
   const totalCurrentAssetsPrevious =
     (data.currentAssets.previousYearCashAndBank || 0) +
@@ -335,7 +339,8 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     (data.currentAssets.previousYearSundryDebtors || 0) +
     (data.currentAssets.previousYearVatReceivable || 0) +
     (data.currentAssets.previousYearAdvanceIncomeTax || 0) +
-    (data.currentAssets.previousYearLoansAndAdvances || 0);
+    (data.currentAssets.previousYearLoansAndAdvances || 0) +
+    (d3.previousYearCurrentInvestments || 0);
 
   // 10. Current Liabilities & Provisions (Schedule 6)
   const effectiveVatPayable = vatSynced
@@ -354,6 +359,8 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     (data.currentLiabilities.interestPayable || 0) +
     (data.currentLiabilities.otherPayables || 0) +
     effectiveVatPayable +
+    (d3.employeeBenefitsPayable || 0) +
+    (d3.currentProvisions || 0) +
     calculatedTaxLiabilityCurrent;
 
   const totalCurrentLiabilitiesPrevious =
@@ -367,6 +374,8 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     (data.currentLiabilities.previousYearInterestPayable || 0) +
     (data.currentLiabilities.previousYearOtherPayables || 0) +
     vatPayablePrevious +
+    (d3.previousYearEmployeeBenefitsPayable || 0) +
+    (d3.previousYearCurrentProvisions || 0) +
     calculatedTaxLiabilityPrevious;
 
   // Schedule 5 (Debtors on the balance sheet) and Schedule 6 (payables, without the tax provision).
@@ -385,11 +394,15 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   // 11. Non-Current Liabilities
   const totalNonCurrentLiabilitiesCurrent =
     (data.nonCurrentLiabilities.longTermBankLoans || 0) +
-    (data.nonCurrentLiabilities.otherLongTermBorrowings || 0);
+    (data.nonCurrentLiabilities.otherLongTermBorrowings || 0) +
+    (d3.employeeBenefitLiabilities || 0) +
+    (d3.nonCurrentProvisions || 0);
 
   const totalNonCurrentLiabilitiesPrevious =
     (data.nonCurrentLiabilities.previousYearLongTermBankLoans || 0) +
-    (data.nonCurrentLiabilities.previousYearOtherLongTermBorrowings || 0);
+    (data.nonCurrentLiabilities.previousYearOtherLongTermBorrowings || 0) +
+    (d3.previousYearEmployeeBenefitLiabilities || 0) +
+    (d3.previousYearNonCurrentProvisions || 0);
 
   // 12. Balance Sheet Totals & Verification
   // In Nepal Format (D2 & D3):
@@ -398,10 +411,14 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   // Total Assets = Net Block + Net Current Assets
   // We compute both gross and net representations:
   const totalLiabilitiesAndEquityCurrent = totalEquityCurrent + totalNonCurrentLiabilitiesCurrent;
-  const totalAssetsCurrent = totalFixedAssetsNetBlockCurrent + netCurrentAssetsCurrent;
+  const totalNonCurrentAssetsCurrent =
+    totalFixedAssetsNetBlockCurrent + (d3.investmentProperty || 0) + (d3.nonCurrentReceivables || 0);
+  const totalNonCurrentAssetsPrevious =
+    totalFixedAssetsNetBlockPrevious + (d3.previousYearInvestmentProperty || 0) + (d3.previousYearNonCurrentReceivables || 0);
+  const totalAssetsCurrent = totalNonCurrentAssetsCurrent + netCurrentAssetsCurrent;
 
   const totalLiabilitiesAndEquityPrevious = totalEquityPrevious + totalNonCurrentLiabilitiesPrevious;
-  const totalAssetsPrevious = totalFixedAssetsNetBlockPrevious + netCurrentAssetsPrevious;
+  const totalAssetsPrevious = totalNonCurrentAssetsPrevious + netCurrentAssetsPrevious;
 
   const diffCurrent = Math.abs(totalLiabilitiesAndEquityCurrent - totalAssetsCurrent);
   const diffPrevious = Math.abs(totalLiabilitiesAndEquityPrevious - totalAssetsPrevious);
@@ -483,16 +500,26 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     profitBeforeTax: profitBeforeTaxCurrent,
     depreciation: totalDepreciationCurrent,
     currentAssetsChange: (totalCurrentAssetsPrevious - cashPrevious) - (totalCurrentAssetsCurrent - cashCurrent),
-    currentLiabilitiesChange: totalPayablesCurrent - totalPayablesPrevious,
+    // Payables (without the tax provision), plus non-current employee benefits and provisions.
+    currentLiabilitiesChange:
+      totalPayablesCurrent - totalPayablesPrevious +
+      ((d3.employeeBenefitLiabilities || 0) + (d3.nonCurrentProvisions || 0)) -
+      ((d3.previousYearEmployeeBenefitLiabilities || 0) + (d3.previousYearNonCurrentProvisions || 0)),
     otherCurrentAssetsChange: cf.otherCurrentAssetsChange || 0,
     taxPaid: cf.taxPaid || 0,
     purchaseOfFixedAssets: totalFixedAssetAdditions,
     saleOfFixedAssets: totalFixedAssetDisposals,
     loansChange: cf.loansChange || 0,
     depositsChange: cf.depositsChange || 0,
-    investment: cf.investment || 0,
+    // Typed investments, plus any change in investment property and non-current receivables.
+    investment:
+      (cf.investment || 0) -
+      ((d3.investmentProperty || 0) - (d3.previousYearInvestmentProperty || 0)) -
+      ((d3.nonCurrentReceivables || 0) - (d3.previousYearNonCurrentReceivables || 0)),
     capitalChange: totalProprietorFundCurrent - totalProprietorFundPrevious,
-    loanChange: totalNonCurrentLiabilitiesCurrent - totalNonCurrentLiabilitiesPrevious,
+    loanChange:
+      ((data.nonCurrentLiabilities.longTermBankLoans || 0) + (data.nonCurrentLiabilities.otherLongTermBorrowings || 0)) -
+      ((data.nonCurrentLiabilities.previousYearLongTermBankLoans || 0) + (data.nonCurrentLiabilities.previousYearOtherLongTermBorrowings || 0)),
     withdrawals: data.capital.withdrawalsDrawings || 0,
     openingCash: cashPrevious,
     balanceSheetCash: cashCurrent,
@@ -570,6 +597,8 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     totalCurrentLiabilitiesPrevious,
     netCurrentAssetsCurrent,
     netCurrentAssetsPrevious,
+    totalNonCurrentAssetsCurrent,
+    totalNonCurrentAssetsPrevious,
     totalReceivablesCurrent,
     totalReceivablesPrevious,
     totalPayablesCurrent,

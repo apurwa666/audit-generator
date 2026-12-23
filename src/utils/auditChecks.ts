@@ -1,6 +1,7 @@
 import { AuditData, AuditTab, CalculatedReport } from '../types/audit';
 import { calculateAllDaybookMonths, isDaybookEntryFilled } from './daybookCalculations';
 import { formatNPR, getSuggestedVatOpening } from './auditCalculations';
+import { d3CashFlow, getD3Figures } from './d3Statements';
 
 /**
  * Cross-checks between figures that should agree. They catch data-entry mistakes before a
@@ -236,7 +237,8 @@ export function runAuditChecks(data: AuditData, report: CalculatedReport): Audit
   }
 
   // 14. Cash flow statement ends at the balance-sheet cash (only once the balance sheet itself balances)
-  const cashFlowCheck = (id: string, label: string, y: CalculatedReport['cashFlow']['current']) =>
+  type CashFlowEnd = { isReconciled: boolean; closingCash: number; balanceSheetCash: number; difference: number };
+  const cashFlowCheck = (id: string, label: string, y: CashFlowEnd) =>
     add({
       id,
       ok: y.isReconciled,
@@ -249,10 +251,12 @@ export function runAuditChecks(data: AuditData, report: CalculatedReport): Audit
           )}. Check tax paid and the other figures on the Cash Flow tab.`,
       tab: 'cashFlow',
     });
-  if (report.isBalancedCurrent) cashFlowCheck('cash-flow-current', 'this year', report.cashFlow.current);
+  // The D3 format prints its own cash flow layout, so check that one.
+  const shown = data.auditTemplateType === 'D3' ? d3CashFlow(data, report, getD3Figures(data, report)) : report.cashFlow;
+  if (report.isBalancedCurrent) cashFlowCheck('cash-flow-current', 'this year', shown.current);
   const cf = data.cashFlowInputs ?? {};
   const hasPreviousCashFlow = (Object.keys(cf) as (keyof typeof cf)[]).some((k) => k.startsWith('previousYear') && (cf[k] || 0) !== 0);
-  if (hasPreviousCashFlow) cashFlowCheck('cash-flow-previous', 'previous year', report.cashFlow.previous);
+  if (hasPreviousCashFlow) cashFlowCheck('cash-flow-previous', 'previous year', shown.previous);
 
   // 13. Cost of goods sold can't be negative
   if (report.cogsCurrent < 0) {
