@@ -4,6 +4,7 @@ import { formatNPR } from '../utils/auditCalculations';
 import { Calculator, CheckCircle2, ShieldAlert, Sparkles, Scale } from 'lucide-react';
 import { NumberInput } from './NumberInput';
 import { uiScale } from '../utils/uiScale';
+import { taxComputationRows } from '../utils/taxComputation';
 
 interface TaxComputationSectionProps {
   data: AuditData;
@@ -34,12 +35,6 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
   const { labelSize, inputSize } = uiScale(fontSize);
 
 
-  const taxableBusinessIncome = Math.max(
-    0,
-    report.profitForTheYearCurrent +
-      (data.finance.disallowedInterestSec14 || 0) -
-      (settings.donationSec12 || 0)
-  );
 
   return (
     <div className="space-y-6">
@@ -174,89 +169,20 @@ export const TaxComputationSection: React.FC<TaxComputationSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 text-sm font-mono">
-              <tr>
-                <td className="py-2.5 px-4 font-sans font-medium text-slate-900">
-                  Sales / Turnover (बिक्री आम्दानी U/S 7.2 Kha)
-                </td>
-                <td className="py-2.5 px-4 text-right text-slate-800">{formatNPR(report.totalIncomeCurrent)}</td>
-                <td className="py-2.5 px-4 text-right font-bold text-slate-900">{formatNPR(report.totalIncomeCurrent)}</td>
-                <td className="py-2.5 px-4 font-sans text-xs text-slate-500">Note 3.13</td>
-              </tr>
-              <tr>
-                <td className="py-2.5 px-4 font-sans font-medium text-slate-900">
-                  Other Income (अन्य आम्दानी)
-                </td>
-                <td className="py-2.5 px-4 text-right text-slate-800">
-                  {formatNPR(data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome)}
-                </td>
-                <td className="py-2.5 px-4 text-right font-bold text-slate-900">
-                  {formatNPR(data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome)}
-                </td>
-                <td className="py-2.5 px-4 font-sans text-xs text-slate-500">Note 3.14</td>
-              </tr>
-              <tr className="bg-slate-50 font-bold">
-                <td className="py-2.5 px-4 font-sans text-slate-900">GROSS INCOME (कुल आम्दानी)</td>
-                <td className="py-2.5 px-4 text-right text-emerald-800">
-                  {formatNPR(report.totalIncomeCurrent + data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome)}
-                </td>
-                <td className="py-2.5 px-4 text-right text-emerald-800">
-                  {formatNPR(report.totalIncomeCurrent + data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome)}
-                </td>
-                <td></td>
-              </tr>
-
-              {/* Deductions */}
-              <tr>
-                <td className="py-2.5 px-4 font-sans font-medium text-slate-900">
-                  Cost of Goods Sold (बिक्री भएको मालको लागत U/S 15)
-                </td>
-                <td className="py-2.5 px-4 text-right text-slate-800">{formatNPR(report.cogsCurrent)}</td>
-                <td className="py-2.5 px-4 text-right font-bold text-slate-900">{formatNPR(report.cogsCurrent)}</td>
-                <td className="py-2.5 px-4 font-sans text-xs text-slate-500">Note 3.4</td>
-              </tr>
-              <tr>
-                <td className="py-2.5 px-4 font-sans font-medium text-slate-900">
-                  Depreciation (ह्रासकट्टी U/S 19)
-                </td>
-                <td className="py-2.5 px-4 text-right text-slate-800">{formatNPR(report.totalDepreciationCurrent)}</td>
-                <td className="py-2.5 px-4 text-right font-bold text-slate-900">{formatNPR(report.totalDepreciationCurrent)}</td>
-                <td className="py-2.5 px-4 font-sans text-xs text-slate-500">Schedule 3</td>
-              </tr>
-              <tr>
-                <td className="py-2.5 px-4 font-sans font-medium text-slate-900">
-                  General Administrative Expenses (प्रशासनिक खर्च U/S 13)
-                </td>
-                <td className="py-2.5 px-4 text-right text-slate-800">{formatNPR(report.totalAdminExpensesCurrent)}</td>
-                <td className="py-2.5 px-4 text-right font-bold text-slate-900">{formatNPR(report.totalAdminExpensesCurrent)}</td>
-                <td className="py-2.5 px-4 font-sans text-xs text-slate-500">Schedule 7</td>
-              </tr>
-              <tr>
-                <td className="py-2.5 px-4 font-sans font-medium text-slate-900">
-                  Interest on Loan (ऋणको ब्याज U/S 14)
-                </td>
-                <td className="py-2.5 px-4 text-right text-slate-800">{formatNPR(data.finance.interestOnLoan)}</td>
-                <td className="py-2.5 px-4 text-right font-bold text-amber-900">
-                  {formatNPR(Math.max(0, data.finance.interestOnLoan - (data.finance.disallowedInterestSec14 || 0)))}
-                </td>
-                <td className="py-2.5 px-4 font-sans text-xs text-amber-700">
-                  {data.finance.disallowedInterestSec14 > 0 ? `Disallowed: रु. ${formatNPR(data.finance.disallowedInterestSec14)}` : 'Admissible'}
-                </td>
-              </tr>
-
-              <tr className="bg-slate-100 font-bold border-t-2 border-slate-300">
-                <td className="py-3 px-4 font-sans text-slate-900">
-                  TAXABLE INCOME FROM BUSINESS (करयोग्य व्यवसाय आय)
-                </td>
-                <td className="py-3 px-4 text-right text-slate-900">
-                  {formatNPR(report.profitForTheYearCurrent)}
-                </td>
-                <td className="py-3 px-4 text-right text-emerald-900 font-bold text-base">
-                  {formatNPR(taxableBusinessIncome)}
-                </td>
-                <td className="py-3 px-4 font-sans text-xs text-emerald-800 font-semibold">
-                  (A) Taxable Base
-                </td>
-              </tr>
+              {taxComputationRows(data, report).map((r) => {
+                const less = r.kind === 'less';
+                const show = (v: number) => (less ? `(${formatNPR(v)})` : formatNPR(v));
+                const rowClass =
+                  r.kind === 'total' ? 'bg-slate-100 font-bold border-t-2 border-slate-300' : r.kind === 'subtotal' ? 'bg-slate-50 font-bold' : '';
+                return (
+                  <tr key={r.label} className={rowClass}>
+                    <td className="py-2.5 px-4 font-sans font-medium text-slate-900">{r.label}</td>
+                    <td className="py-2.5 px-4 text-right text-slate-800">{show(r.accounts)}</td>
+                    <td className={`py-2.5 px-4 text-right font-bold ${r.kind === 'total' ? 'text-emerald-900 text-base' : 'text-slate-900'}`}>{show(r.tax)}</td>
+                    <td className="py-2.5 px-4 font-sans text-xs text-slate-500">{r.section}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

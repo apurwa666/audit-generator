@@ -147,9 +147,27 @@ describe('income tax', () => {
   it('adds back Section 14 disallowed interest and deducts Section 12 donations', () => {
     const data = makeBalancedAudit();
     data.taxSettings.taxRateType = 'corporate_25';
+    data.finance.interestOnLoan = 50_000; // profit before tax falls to 250,000
     data.finance.disallowedInterestSec14 = 40_000;
     data.taxSettings.donationSec12 = 20_000;
-    expect(calculateAuditReport(data).calculatedTaxLiabilityCurrent).toBe((300_000 + 40_000 - 20_000) * 0.25);
+    const r = calculateAuditReport(data);
+    // Adjusted taxable income 290,000; the donation is limited to 5% of it (14,500).
+    expect(r.adjustedTaxableIncomeCurrent).toBe(290_000);
+    expect(r.donationAllowedCurrent).toBe(14_500);
+    expect(r.taxableIncomeCurrent).toBe(275_500);
+    expect(r.calculatedTaxLiabilityCurrent).toBe(275_500 * 0.25);
+  });
+
+  it('limits the Section 14 add-back to the interest charged and the donation to Rs. 1,00,000', () => {
+    const data = makeBalancedAudit();
+    data.taxSettings.taxRateType = 'corporate_25';
+    data.trading.sales = (data.trading.sales || 0) + 5_000_000; // a large profit, so 5% is above 1,00,000
+    data.finance.interestOnLoan = 10_000;
+    data.finance.disallowedInterestSec14 = 40_000; // more than was charged
+    data.taxSettings.donationSec12 = 500_000;
+    const r = calculateAuditReport(data);
+    expect(r.adjustedTaxableIncomeCurrent).toBe(r.profitForTheYearCurrent + 10_000);
+    expect(r.donationAllowedCurrent).toBe(100_000);
   });
 
   it('keeps the balance sheet balanced when tax is provided', () => {

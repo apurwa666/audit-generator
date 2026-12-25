@@ -3,6 +3,7 @@ import { AuditData, CalculatedReport, CashFlowYear, DaybookEntry, DaybookMonthDa
 import { calculateAllDaybookMonths, calculateDaybook, getDefaultDaybookData, isDaybookEntryFilled } from './daybookCalculations';
 import { calculateFixedAssetAmounts, calculateVatRunningPayable, getConfirmedVatOpening, getFixedAssetAdditions, getPreviousYearFixedAssetAmounts, getSalesVat, getPurchaseVat } from './auditCalculations';
 import { formatBsDateLong } from './nepaliDate';
+import { assessmentYear, taxComputationRows, taxSchemeLabel } from './taxComputation';
 import {
   D3Row,
   d3CashFlow,
@@ -66,7 +67,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['Total Current Assets (A)', '', report.totalCurrentAssetsCurrent, report.totalCurrentAssetsPrevious],
     [''],
     ['CURRENT LIABILITIES & PROVISIONS (चालु दायित्व तथा व्यवस्थाहरु)'],
-    ['Accounts Payables & Provisions (साहु तथा तिर्नुपर्ने)', '6', report.totalPayablesCurrent, report.totalPayablesPrevious],
+    ['Accounts Payables & Provisions (साहु तथा तिर्नुपर्ने)', '6', report.schedule6PayablesCurrent, report.schedule6PayablesPrevious],
     ['Provision for Tax (आयकर व्यवस्था)', '', report.calculatedTaxLiabilityCurrent, report.calculatedTaxLiabilityPrevious],
     ...optionalRow(
       'Employee Benefits & Provisions',
@@ -91,14 +92,14 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     [''],
     ['Particulars (विवरण)', `F.Y. ${data.client.currentFiscalYear} (रु.)`, `F.Y. ${data.client.previousFiscalYear} (रु.)`],
     ['Opening Stock (सुरु मौज्दात)', data.trading.openingStock, data.trading.previousYearOpeningStock],
-    ['Add: Purchases during the year (वर्षको कुल खरिद)', data.trading.purchases, data.trading.previousYearPurchases],
+    ['Add: Purchases during the year (वर्षको कुल खरिद)', report.purchasesCurrent, report.purchasesPrevious],
     ['Add: Local Transportation & Freight Inwards (ढुवानी खर्च)', data.trading.localTransportation, data.trading.previousYearLocalTransportation],
     ['Add: Direct Wages & Labor (प्रत्यक्ष ज्याला)', data.trading.directWages, data.trading.previousYearDirectWages],
     ['Total Cost of Goods Available for Sale', report.costOfGoodsAvailableCurrent, report.costOfGoodsAvailablePrevious],
     ['Less: Closing Stock (अन्तिम मौज्दात)', data.trading.closingStock, data.trading.previousYearClosingStock],
     ['Cost of Goods Sold / COGS (बिक्री भएको मालको लागत)', report.cogsCurrent, report.cogsPrevious],
     [''],
-    ['Sales Revenue / Turnover (बिक्री आम्दानी)', report.totalIncomeCurrent, report.totalIncomePrevious],
+    ['Sales Revenue / Turnover (बिक्री आम्दानी)', report.salesCurrent, report.salesPrevious],
     ['GROSS PROFIT (कुल नाफा - P&L मा सारिएको)', report.grossProfitCurrent, report.grossProfitPrevious],
     ['Gross Profit Margin (%)', `${report.grossProfitMarginPercent.toFixed(2)}%`, '']
   ];
@@ -208,6 +209,9 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     report.totalFixedAssetsNetBlockCurrent as any
   ]);
 
+  faRows.push([
+    'Additions in Magh–Chaitra are depreciated at 2/3 of the rate and in Baishakh–Ashadh at 1/3 (Income Tax Act, Schedule 2).',
+  ] as any);
   // Previous year: closed at this year's opening WDV; base = that + last year's depreciation.
   faRows.push([''] as any, [`F.Y. ${data.client.previousFiscalYear} (Previous Year / अघिल्लो वर्ष)`] as any, faRows[faHeaderIndex] as any);
   data.fixedAssets.forEach((fa) => {
@@ -230,33 +234,22 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   XLSX.utils.book_append_sheet(wb, wsFA, 'Fixed Assets (स्थिर सम्पत्ति)');
 
   // 7. Statement of Income Tax Computation Sheet
-  const taxableBusinessIncome = Math.max(
-    0,
-    report.profitForTheYearCurrent +
-      (data.finance.disallowedInterestSec14 || 0) -
-      (data.taxSettings.donationSec12 || 0)
-  );
 
   const taxRows = [
     [data.client.entityName.toUpperCase()],
     ['STATEMENT OF INCOME TAX COMPUTATION (आयकर गणना विवरण)'],
-    [`Fiscal Year ${data.client.currentFiscalYear} (Assessment Year ${parseInt(data.client.currentFiscalYear.slice(0, 2)) + 1}/${parseInt(data.client.currentFiscalYear.slice(5)) + 1})`],
+    [`Fiscal Year ${data.client.currentFiscalYear} (Assessment Year ${assessmentYear(data.client.currentFiscalYear)})`],
     [`PAN: ${data.client.panNo || 'N/A'}`],
     [''],
     ['Particulars (विवरण)', 'As per P&L A/C (रु.)', 'For Income Tax Purpose (रु.)', 'Remarks / Section'],
-    ['Sales / Turnover from Operations', report.totalIncomeCurrent, report.totalIncomeCurrent, 'Sec 7(2)(Kha)'],
-    ['Other Income (Interest / Misc)', data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome, data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome, 'Sec 7(2)'],
-    ['GROSS INCOME (कुल आम्दानी)', report.totalIncomeCurrent + data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome, report.totalIncomeCurrent + data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome, ''],
-    [''],
-    ['Less: Cost of Goods Sold (बिक्री भएको मालको लागत)', report.cogsCurrent, report.cogsCurrent, 'Sec 15'],
-    ['Less: Depreciation Allowable (ह्रासकट्टी)', report.totalDepreciationCurrent, report.totalDepreciationCurrent, 'Sec 19 & Sched 2'],
-    ['Less: Administrative & Operating Expenses (प्रशासनिक खर्च)', report.totalAdminExpensesCurrent, report.totalAdminExpensesCurrent, 'Sec 13'],
-    ['Less: Admissible Interest on Loan (ऋणको ब्याज)', data.finance.interestOnLoan, Math.max(0, data.finance.interestOnLoan - (data.finance.disallowedInterestSec14 || 0)), data.finance.disallowedInterestSec14 > 0 ? `Sec 14 Disallowed: रु. ${data.finance.disallowedInterestSec14}` : 'Sec 14 Admissible'],
-    [''],
-    ['TAXABLE INCOME FROM BUSINESS (करयोग्य व्यवसाय आय)', report.profitForTheYearCurrent, taxableBusinessIncome, 'Assessable Income'],
+    // Deductions are shown as negative amounts so each column adds down to the taxable income.
+    ...taxComputationRows(data, report).map((r) => {
+      const sign = r.kind === 'less' ? -1 : 1;
+      return [r.label, sign * r.accounts || 0, sign * r.tax || 0, r.section];
+    }),
     [''],
     ['TAX LIABILITY COMPUTATION (आयकर दायित्व गणना):'],
-    ['Assessment Method', data.taxSettings.taxRateType === 'proprietorship_slab' ? `Proprietorship Slab (${data.taxSettings.maritalStatus})` : data.taxSettings.taxRateType, '', ''],
+    ['Assessment Method', taxSchemeLabel(data), '', ''],
     ['Total Income Tax Liability (कुल आयकर दायित्व)', report.calculatedTaxLiabilityCurrent, '', ''],
     ['Less: Advance Income Tax Paid / TDS (कट्टी भएको अग्रिम कर)', report.advanceTaxPaidCurrent, '', 'From Schedule 8 / Advance Tax'],
     ['NET TAX PAYABLE / (REFUNDABLE) TO IRD', report.netTaxPayableOrRefundableCurrent, '', report.netTaxPayableOrRefundableCurrent >= 0 ? 'Payable to Inland Revenue' : 'Refundable / Carry Forward']
@@ -285,6 +278,10 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['SCHEDULE 3: LONG TERM LIABILITIES (दीर्घकालीन ऋण दायित्व)'],
     ['Long-Term Bank Loan', data.nonCurrentLiabilities.longTermBankLoans, data.nonCurrentLiabilities.previousYearLongTermBankLoans],
     ['Other Long-Term Borrowings', data.nonCurrentLiabilities.otherLongTermBorrowings, data.nonCurrentLiabilities.previousYearOtherLongTermBorrowings],
+    ...([
+      ['Employee Benefit Liabilities', data.d3?.employeeBenefitLiabilities || 0, data.d3?.previousYearEmployeeBenefitLiabilities || 0],
+      ['Provisions (Non Current)', data.d3?.nonCurrentProvisions || 0, data.d3?.previousYearNonCurrentProvisions || 0],
+    ] as [string, number, number][]).filter((r) => r[1] || r[2]),
     ['Total Long-Term Liabilities', report.totalNonCurrentLiabilitiesCurrent, report.totalNonCurrentLiabilitiesPrevious],
     [''],
     ['SCHEDULE 5: CASH & BANK BALANCES (नगद तथा बैंक मौज्दात)'],
@@ -312,6 +309,10 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     ['Interest Payable', data.currentLiabilities.interestPayable, data.currentLiabilities.previousYearInterestPayable],
     ['Other Payables / Proprietor Account', data.currentLiabilities.otherPayables, data.currentLiabilities.previousYearOtherPayables],
     ['VAT Payable', report.vatPayableCurrent, report.vatPayablePrevious],
+    ...([
+      ['Employee Benefits Payable', data.d3?.employeeBenefitsPayable || 0, data.d3?.previousYearEmployeeBenefitsPayable || 0],
+      ['Provisions (Current)', data.d3?.currentProvisions || 0, data.d3?.previousYearCurrentProvisions || 0],
+    ] as [string, number, number][]).filter((r) => r[1] || r[2]),
     ['Provision for Income Tax', report.calculatedTaxLiabilityCurrent, report.calculatedTaxLiabilityPrevious],
     ['Total Current Liabilities', report.totalCurrentLiabilitiesCurrent, report.totalCurrentLiabilitiesPrevious],
     [''],

@@ -7,13 +7,23 @@ export interface FixedAssetCalculation {
   netBookValue: number;
 }
 
-/** Resolve the single additions value consistently across the calculation, preview, and export. */
-export function getFixedAssetAdditions(asset: AuditData['fixedAssets'][number]): number {
-  if (asset.totalAdditions !== undefined && asset.totalAdditions !== null && asset.totalAdditions !== 0) {
-    return asset.totalAdditions;
-  }
+/**
+ * Additions by the period they were made in (Income Tax Act 2058, Schedule 2): Shrawan–Poush,
+ * Magh–Chaitra and Baishakh–Ashadh. An older save with only a total and no split counts it
+ * as a Shrawan–Poush addition.
+ */
+export function getAdditionPeriods(asset: FixedAssetItem): { first: number; second: number; third: number } {
+  const first = asset.additionsFirstHalf || 0;
+  const second = asset.additionsSecondHalf || 0;
+  const third = asset.additionsThirdHalf || 0;
+  if (first || second || third) return { first, second, third };
+  return { first: asset.totalAdditions || 0, second: 0, third: 0 };
+}
 
-  return (asset.additionsFirstHalf || 0) + (asset.additionsSecondHalf || 0) + (asset.additionsThirdHalf || 0);
+/** Total additions for the year: the sum of the three periods. */
+export function getFixedAssetAdditions(asset: AuditData['fixedAssets'][number]): number {
+  const { first, second, third } = getAdditionPeriods(asset);
+  return first + second + third;
 }
 
 /**
@@ -35,11 +45,18 @@ export function calculateFixedAssetAmounts(
   asset: AuditData['fixedAssets'][number]
 ): FixedAssetCalculation {
   const additions = getFixedAssetAdditions(asset);
+  const { first, second, third } = getAdditionPeriods(asset);
   const depreciationBase = Math.max(
     0,
     (asset.openingBalance || 0) + additions - (asset.disposalsDuringYear || 0)
   );
-  const depreciation = (depreciationBase * (asset.ratePercent || 0)) / 100;
+  // Income Tax Act 2058, Schedule 2: additions in Magh–Chaitra get 2/3 of the year's rate and
+  // additions in Baishakh–Ashadh 1/3; the opening balance and Shrawan–Poush additions get the full rate.
+  const chargeableBase = Math.max(
+    0,
+    (asset.openingBalance || 0) - (asset.disposalsDuringYear || 0) + first + (second * 2) / 3 + third / 3
+  );
+  const depreciation = (chargeableBase * (asset.ratePercent || 0)) / 100;
 
   return {
     additions,
@@ -132,11 +149,11 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     Math.round((vatPayableAfterPaymentsVatRec + (data.vatOutstandingPayable || 0)) * 100) / 100;
 
   // Effective Sales and Purchases (auto-pull from VAT register if configured)
-  const currentSales = data.trading.useVatRegisterTotals && totalTaxableSalesVatRec > 0
+  const currentSales = data.trading.useVatRegisterTotals && totalTaxableSalesVatRec + totalVatFreeSalesVatRec > 0
     ? totalTaxableSalesVatRec + totalVatFreeSalesVatRec
     : (data.trading.sales || 0);
 
-  const currentPurchases = data.trading.useVatRegisterTotals && totalTaxablePurchaseVatRec > 0
+  const currentPurchases = data.trading.useVatRegisterTotals && totalTaxablePurchaseVatRec + totalVatFreePurchaseVatRec > 0
     ? totalTaxablePurchaseVatRec + totalVatFreePurchaseVatRec
     : (data.trading.purchases || 0);
 
@@ -210,8 +227,16 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   // Last year's tax was computed under last year's rules; use the provision actually made.
   const calculatedTaxLiabilityPrevious = data.previousYear?.taxProvision || 0;
 
-  // Taxable business income can include Section 14 disallowed interest adjustment
-  const taxableBusinessIncome = Math.max(0, profitForTheYearCurrent + (data.finance.disallowedInterestSec14 || 0) - (data.taxSettings.donationSec12 || 0));
+  // Taxable business income: add back interest disallowed under Section 14, then deduct donations.
+  // Section 12: a donation is deductible up to the lower of Rs. 1,00,000 and 5% of adjusted taxable income.
+  // (The disallowed amount cannot be more than the interest charged.)
+  const adjustedTaxableIncomeCurrent =
+    profitForTheYearCurrent + Math.min(data.finance.disallowedInterestSec14 || 0, data.finance.interestOnLoan || 0);
+  const donationAllowedCurrent = Math.max(
+    0,
+    Math.min(data.taxSettings.donationSec12 || 0, 100000, Math.max(0, adjustedTaxableIncomeCurrent) * 0.05)
+  );
+  const taxableBusinessIncome = Math.max(0, adjustedTaxableIncomeCurrent - donationAllowedCurrent);
 
   if (data.taxSettings.taxRateType === 'manual') {
     calculatedTaxLiabilityCurrent = data.taxSettings.manualTaxProvision || 0;
@@ -387,6 +412,11 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     (data.currentAssets.previousYearAdvanceIncomeTax || 0);
   const totalPayablesCurrent = totalCurrentLiabilitiesCurrent - calculatedTaxLiabilityCurrent;
   const totalPayablesPrevious = totalCurrentLiabilitiesPrevious - calculatedTaxLiabilityPrevious;
+  // Schedule 6 itself: the payables without employee benefits and current provisions, which the
+  // balance sheet prints on a line of their own.
+  const schedule6PayablesCurrent = totalPayablesCurrent - (d3.employeeBenefitsPayable || 0) - (d3.currentProvisions || 0);
+  const schedule6PayablesPrevious =
+    totalPayablesPrevious - (d3.previousYearEmployeeBenefitsPayable || 0) - (d3.previousYearCurrentProvisions || 0);
 
   const netCurrentAssetsCurrent = totalCurrentAssetsCurrent - totalCurrentLiabilitiesCurrent;
   const netCurrentAssetsPrevious = totalCurrentAssetsPrevious - totalCurrentLiabilitiesPrevious;
@@ -551,6 +581,8 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
 
     salesCurrent: currentSales,
     salesPrevious: previousSales,
+    purchasesCurrent: currentPurchases,
+    purchasesPrevious: previousPurchases,
     totalIncomeCurrent,
     totalIncomePrevious,
     totalAdminExpensesCurrent,
@@ -568,6 +600,9 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     profitForTheYearCurrent,
     profitForTheYearPrevious,
 
+    adjustedTaxableIncomeCurrent,
+    donationAllowedCurrent,
+    taxableIncomeCurrent: taxableBusinessIncome,
     calculatedTaxLiabilityCurrent,
     calculatedTaxLiabilityPrevious,
     advanceTaxPaidCurrent,
@@ -599,6 +634,8 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     totalReceivablesPrevious,
     totalPayablesCurrent,
     totalPayablesPrevious,
+    schedule6PayablesCurrent,
+    schedule6PayablesPrevious,
 
     totalNonCurrentLiabilitiesCurrent,
     totalNonCurrentLiabilitiesPrevious,

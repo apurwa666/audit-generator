@@ -324,6 +324,18 @@ export interface CalculatedReport {
   lossAdjustmentPrevious: number;
   profitForTheYearCurrent: number;
   profitForTheYearPrevious: number;
+  /** Purchases used in cost of goods sold (from the VAT Rec when "use VAT register totals" is on). */
+  purchasesCurrent: number;
+  /** Schedule 6 payables: total payables less employee benefits and current provisions (printed separately). */
+  schedule6PayablesCurrent: number;
+  schedule6PayablesPrevious: number;
+  purchasesPrevious: number;
+  /** Profit for the year plus interest disallowed under Section 14 (before donations). */
+  adjustedTaxableIncomeCurrent: number;
+  /** Donation deducted under Section 12: the lower of the donation, Rs. 1,00,000 and 5% of adjusted taxable income. */
+  donationAllowedCurrent: number;
+  /** Taxable income from business, the base for this year's tax. */
+  taxableIncomeCurrent: number;
 
   // Tax
   calculatedTaxLiabilityCurrent: number;

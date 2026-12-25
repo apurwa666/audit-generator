@@ -60,7 +60,8 @@ export const ProfitLossPage: React.FC<ReportPageProps> = ({ data, report, curren
             </tr>
 
             {/* Other income */}
-            {(data.otherIncome.bankInterest > 0 || data.otherIncome.miscellaneousIncome > 0) && (
+            {((data.otherIncome.bankInterest || 0) + (data.otherIncome.miscellaneousIncome || 0) !== 0 ||
+              (data.otherIncome.previousYearBankInterest || 0) + (data.otherIncome.previousYearMiscellaneousIncome || 0) !== 0) && (
               <tr>
                 <td className="py-1 px-3 border-r border-slate-800 font-sans">Add: Other Income (अन्य आम्दानी)</td>
                 <td className="py-1 px-2 text-center border-r border-slate-800 font-sans"></td>

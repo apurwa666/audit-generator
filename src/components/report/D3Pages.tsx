@@ -1,6 +1,6 @@
 import React from 'react';
 import { FixedAssetItem } from '../../types/audit';
-import { calculateFixedAssetAmounts, formatNPR, getPreviousYearFixedAssetAmounts } from '../../utils/auditCalculations';
+import { calculateFixedAssetAmounts, formatNPR, getAdditionPeriods, getPreviousYearFixedAssetAmounts } from '../../utils/auditCalculations';
 import {
   D3CashFlowYear,
   D3Figures,
@@ -177,7 +177,7 @@ export const D3PolicyNotesPage: React.FC<D3PageProps> = (p) => {
     ['Property, Plant & Equipment', 'Property, plant and equipment are stated at cost less accumulated depreciation and impairment. Cost includes the purchase price and the costs of bringing the asset to working condition.'],
     [
       'Depreciation',
-      `Depreciation is charged on the written down value of each block of assets, as allowed by the Income Tax Act, 2058.${rates.length ? ` Rates used: ${rates.join('; ')}.` : ''}`,
+      `Depreciation is charged on the written down value of each block of assets, as allowed by the Income Tax Act, 2058. Additions made in Magh–Chaitra are depreciated at two-thirds of the rate and those made in Baishakh–Ashadh at one-third.${rates.length ? ` Rates used: ${rates.join('; ')}.` : ''}`,
     ],
     ['Leased Assets', 'Lease payments under operating leases are charged as an expense over the lease term.'],
     ['Investments', 'Investments are stated at cost less any impairment in value.'],
@@ -239,9 +239,9 @@ const ScheduleTable: React.FC<{ title: string; assets: FixedAssetItem[]; ctx: Re
       a,
       values: [
         a.openingBalance || 0,
-        a.additionsFirstHalf || 0,
-        a.additionsSecondHalf || 0,
-        a.additionsThirdHalf || 0,
+        getAdditionPeriods(a).first,
+        getAdditionPeriods(a).second,
+        getAdditionPeriods(a).third,
         a.disposalsDuringYear || 0,
         c.depreciationBase,
         null,
@@ -253,22 +253,22 @@ const ScheduleTable: React.FC<{ title: string; assets: FixedAssetItem[]; ctx: Re
   });
   const totals = cells[0]?.values.map((_, i) => (i === 6 ? null : cells.reduce((s, c) => s + (c.values[i] || 0), 0))) ?? [];
   const previousTotal = cells.reduce((s, c) => s + c.previousNet, 0);
-  const headers = ['Opening', 'Add: Up To Poush', 'Add: Magh To Chaitra', 'Add: Baishakh To Ashadh', 'Disposal', 'Total For Dep.', 'Rate', 'Dep. Amount', `Net Value ${ctx.currentFY}`, `Net Value ${ctx.prevFY}`];
+  const headers = ['Opening', 'Add: Up To Poush', 'Add: Magh To Chaitra', 'Add: Baishakh To Ashadh', 'Disposal', 'Total For Dep.', '%', 'Dep. Amount', `Net Value ${ctx.currentFY}`, `Net Value ${ctx.prevFY}`];
   return (
     <div className="mb-6">
       <h4 className="font-bold text-xs mb-2">{title}</h4>
-      <table className="w-full table-fixed border-collapse border border-slate-800 text-[8.5px] leading-tight">
+      <table className="w-full table-fixed border-collapse border border-slate-800 text-[8px] leading-tight">
         <colgroup>
-          <col className="w-[13%]" />
+          <col className="w-[9.5%]" />
           {headers.map((h, i) => (
-            <col key={h} className={i === 6 ? 'w-[5%]' : 'w-[8.2%]'} />
+            <col key={h} className={i === 6 ? 'w-[4.5%]' : 'w-[8.6%]'} />
           ))}
         </colgroup>
         <thead>
           <tr className="bg-slate-100 border-b border-slate-800 font-bold">
             <th scope="col" className="py-1 px-1 text-left border-r border-slate-800">Particulars</th>
             {headers.map((h) => (
-              <th key={h} scope="col" className="py-1 px-1 text-right border-r border-slate-800 last:border-r-0 break-words">
+              <th key={h} scope="col" className="py-1 px-0.5 text-right border-r border-slate-800 last:border-r-0 break-words">
                 {h}
               </th>
             ))}
@@ -286,22 +286,22 @@ const ScheduleTable: React.FC<{ title: string; assets: FixedAssetItem[]; ctx: Re
             <tr key={a.id} className="border-b border-slate-200">
               <td className="py-1 px-1 font-sans border-r border-slate-800">{a.name}</td>
               {values.map((v, i) => (
-                <td key={i} className="py-1 px-1 text-right border-r border-slate-800">
+                <td key={i} className="py-1 px-0.5 text-right border-r border-slate-800">
                   {i === 6 ? `${a.ratePercent}%` : formatNPR(v)}
                 </td>
               ))}
-              <td className="py-1 px-1 text-right">{formatNPR(previousNet)}</td>
+              <td className="py-1 px-0.5 text-right">{formatNPR(previousNet)}</td>
             </tr>
           ))}
           {cells.length > 0 && (
             <tr className="font-bold bg-slate-100 border-t-2 border-slate-900">
               <td className="py-1 px-1 font-sans border-r border-slate-800">Total</td>
               {totals.map((v, i) => (
-                <td key={i} className="py-1 px-1 text-right border-r border-slate-800">
+                <td key={i} className="py-1 px-0.5 text-right border-r border-slate-800">
                   {v === null ? '' : formatNPR(v)}
                 </td>
               ))}
-              <td className="py-1 px-1 text-right">{formatNPR(previousTotal)}</td>
+              <td className="py-1 px-0.5 text-right">{formatNPR(previousTotal)}</td>
             </tr>
           )}
         </tbody>
@@ -314,7 +314,7 @@ export const D3PpeSchedulePage: React.FC<D3PageProps> = (p) => (
   <Page ctx={p} title="Note 3.1: Property, Plant & Equipment and Intangible Assets">
     <ScheduleTable title="3.1.1 Property, Plant & Equipment" assets={p.figures.tangibleAssets} ctx={p} />
     {p.figures.intangibleAssets.length > 0 && <ScheduleTable title="3.1.2 Intangible Assets" assets={p.figures.intangibleAssets} ctx={p} />}
-    <p className="text-[11px] text-slate-600">Depreciation is charged at the block rate on the written down value (opening + additions − disposals).</p>
+    <p className="text-[11px] text-slate-600">Depreciation is charged at the block rate on the written down value: the opening balance (less disposals) and Shrawan–Poush additions at the full rate, Magh–Chaitra additions at 2/3 and Baishakh–Ashadh additions at 1/3 of the rate.</p>
   </Page>
 );
 

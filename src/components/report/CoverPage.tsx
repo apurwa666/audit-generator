@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatBsDateLong } from '../../utils/nepaliDate';
 import { ReportPageProps } from './reportContext';
+import { assessmentYear } from '../../utils/taxComputation';
 
 /** Page 1: official cover page (शीर्ष गाता पृष्ठ). */
 export const CoverPage: React.FC<ReportPageProps> = ({ data, currentFormat, currentFY }) => (
@@ -49,7 +50,7 @@ export const CoverPage: React.FC<ReportPageProps> = ({ data, currentFormat, curr
             FOR THE FISCAL YEAR : {currentFY}
           </div>
           <p className="text-xs text-slate-700 font-medium">
-            आर्थिक वर्ष: <strong>{currentFY}</strong> (कर निर्धारण वर्ष: <strong>{currentFY ? `20${parseInt(currentFY.slice(0, 2)) + 1}/${parseInt(currentFY.slice(5)) + 1}` : '2082/083'}</strong>)
+            आर्थिक वर्ष: <strong>{currentFY}</strong> (कर निर्धारण वर्ष: <strong>{assessmentYear(currentFY) || '—'}</strong>)
           </p>
           <p className="text-[11px] text-slate-500 italic">
             Prepared in accordance with {data.client.accountingStandard}

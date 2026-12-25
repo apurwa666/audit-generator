@@ -2,6 +2,9 @@ import React from 'react';
 import { formatNPR } from '../../utils/auditCalculations';
 import { Stamp } from 'lucide-react';
 import { ReportPageProps } from './reportContext';
+import { assessmentYear, taxComputationRows, taxSchemeLabel } from '../../utils/taxComputation';
+
+const amount = (v: number, less: boolean) => (less ? `(${formatNPR(v)})` : formatNPR(v));
 
 /** Statement of income tax computation. */
 export const TaxComputationPage: React.FC<ReportPageProps> = ({ data, report, currentFY }) => (
@@ -18,7 +21,7 @@ export const TaxComputationPage: React.FC<ReportPageProps> = ({ data, report, cu
             Statement of Income Tax Computation (आयकर गणना विवरण)
           </h3>
           <p className="text-xs text-slate-600 mt-0.5">
-            Income Year {currentFY} (Assessment Year {parseInt(currentFY?.slice(0, 2) || '80') + 1}/{parseInt(currentFY?.slice(5) || '81') + 1}) • Income Tax Act, 2058
+            Income Year {currentFY} (Assessment Year {assessmentYear(currentFY)}) • Income Tax Act, 2058
           </p>
         </div>
 
@@ -32,64 +35,23 @@ export const TaxComputationPage: React.FC<ReportPageProps> = ({ data, report, cu
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-300 font-mono">
-            <tr>
-              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Turnover from Operations (बिक्री आम्दानी)</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800">{formatNPR(report.totalIncomeCurrent)}</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800">{formatNPR(report.totalIncomeCurrent)}</td>
-              <td className="py-1.5 px-3 text-left font-sans text-slate-600">Sec 7(2)(Kha)</td>
-            </tr>
-            {(data.otherIncome.bankInterest > 0 || data.otherIncome.miscellaneousIncome > 0) && (
-              <tr>
-                <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Other Incomes (ब्याज तथा अन्य आम्दानी)</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-800">{formatNPR(data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-800">{formatNPR(data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome)}</td>
-                <td className="py-1.5 px-3 text-left font-sans text-slate-600">Sec 7(2)(Ga)</td>
-              </tr>
-            )}
-            <tr className="bg-slate-50 font-bold">
-              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Gross Assessable Inflow (कुल आम्दानी)</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800">{formatNPR(report.totalIncomeCurrent + data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome)}</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800">{formatNPR(report.totalIncomeCurrent + data.otherIncome.bankInterest + data.otherIncome.miscellaneousIncome)}</td>
-              <td className="py-1.5 px-3 text-left font-sans"></td>
-            </tr>
-            <tr>
-              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Less: Cost of Goods Sold (बिक्री भएको मालको लागत)</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 text-rose-700">({formatNPR(report.cogsCurrent)})</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 text-rose-700">({formatNPR(report.cogsCurrent)})</td>
-              <td className="py-1.5 px-3 text-left font-sans text-slate-600">Sec 15 Deduction</td>
-            </tr>
-            <tr>
-              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Less: Allowable Depreciation (ह्रासकट्टी कट्टी)</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 text-rose-700">({formatNPR(report.totalDepreciationCurrent)})</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 text-rose-700">({formatNPR(report.totalDepreciationCurrent)})</td>
-              <td className="py-1.5 px-3 text-left font-sans text-slate-600">Sec 19 & Sched 2</td>
-            </tr>
-            <tr>
-              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Less: General Administrative Expenses (प्रशासनिक खर्च)</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 text-rose-700">({formatNPR(report.totalAdminExpensesCurrent)})</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 text-rose-700">({formatNPR(report.totalAdminExpensesCurrent)})</td>
-              <td className="py-1.5 px-3 text-left font-sans text-slate-600">Sec 13 Deduction</td>
-            </tr>
-            <tr>
-              <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Less: Interest on Loan / Financial Costs (ऋणको ब्याज)</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 text-rose-700">({formatNPR(data.finance.interestOnLoan)})</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 text-rose-700">({formatNPR(Math.max(0, data.finance.interestOnLoan - (data.finance.disallowedInterestSec14 || 0)))})</td>
-              <td className="py-1.5 px-3 text-left font-sans text-slate-600">
-                {data.finance.disallowedInterestSec14 > 0 ? `Sec 14 Disallowed: रु. ${formatNPR(data.finance.disallowedInterestSec14)}` : 'Sec 14 Admissible'}
-              </td>
-            </tr>
-            <tr className="bg-slate-200 font-bold text-slate-950 border-t-2 border-b-2 border-slate-900 text-sm">
-              <td className="py-2 px-3 border-r border-slate-800 font-sans">
-                TAXABLE INCOME FROM BUSINESS (करयोग्य व्यवसाय आय)
-              </td>
-              <td className="py-2 px-3 text-right border-r border-slate-800 font-bold">
-                {formatNPR(report.profitForTheYearCurrent)}
-              </td>
-              <td className="py-2 px-3 text-right border-r border-slate-800 font-extrabold text-slate-950">
-                {formatNPR(Math.max(0, report.profitForTheYearCurrent + (data.finance.disallowedInterestSec14 || 0) - (data.taxSettings.donationSec12 || 0)))}
-              </td>
-              <td className="py-2 px-3 text-left font-sans font-semibold">Assessable Profit</td>
-            </tr>
+            {taxComputationRows(data, report).map((r) => {
+              const less = r.kind === 'less';
+              const rowClass =
+                r.kind === 'total'
+                  ? 'bg-slate-200 font-bold text-slate-950 border-t-2 border-b-2 border-slate-900 text-sm'
+                  : r.kind === 'subtotal'
+                    ? 'bg-slate-50 font-bold'
+                    : '';
+              return (
+                <tr key={r.label} className={rowClass}>
+                  <td className="py-1.5 px-3 border-r border-slate-800 font-sans">{r.label}</td>
+                  <td className={`py-1.5 px-3 text-right border-r border-slate-800 ${less ? 'text-rose-700' : ''}`}>{amount(r.accounts, less)}</td>
+                  <td className={`py-1.5 px-3 text-right border-r border-slate-800 ${less ? 'text-rose-700' : ''}`}>{amount(r.tax, less)}</td>
+                  <td className="py-1.5 px-3 text-left font-sans text-slate-600">{r.section}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
 
@@ -102,9 +64,7 @@ export const TaxComputationPage: React.FC<ReportPageProps> = ({ data, report, cu
             <div>
               <p className="text-slate-600">Assessment Scheme / Type:</p>
               <p className="font-bold font-mono">
-                {data.taxSettings.taxRateType === 'proprietorship_slab'
-                  ? `Proprietorship Slab (${data.taxSettings.maritalStatus === 'couple' ? 'Couple/दम्पती' : 'Individual/व्यक्तिगत'})`
-                  : 'Corporate Flat Rate (25%)'}
+                {taxSchemeLabel(data)}
               </p>
               <p className="text-slate-600 mt-2">Gross Assessed Tax Liability (कुल आयकर दायित्व):</p>
               <p className="font-bold font-mono text-base text-slate-900">

@@ -1,6 +1,13 @@
 import React from 'react';
 import { AuditData, CalculatedReport, FixedAssetItem } from '../types/audit';
-import { calculateFixedAssetAmounts, formatNPR, getFixedAssetAdditions } from '../utils/auditCalculations';
+import { calculateFixedAssetAmounts, formatNPR, getAdditionPeriods } from '../utils/auditCalculations';
+
+/** The three addition periods of Schedule 2 (Income Tax Act 2058) and the share of the rate each gets. */
+const ADDITION_PERIODS = [
+  { key: 'additionsFirstHalf', part: 'first', label: 'Add: Shrawan–Poush', nepali: 'साउन–पुस', share: 'full rate' },
+  { key: 'additionsSecondHalf', part: 'second', label: 'Add: Magh–Chaitra', nepali: 'माघ–चैत', share: '2/3 of the rate' },
+  { key: 'additionsThirdHalf', part: 'third', label: 'Add: Baishakh–Ashadh', nepali: 'वैशाख–असार', share: '1/3 of the rate' },
+] as const;
 import { Layers, Plus, Trash2, CheckCircle2, Info } from 'lucide-react';
 import { NumberInput } from './NumberInput';
 import { uiScale } from '../utils/uiScale';
@@ -91,6 +98,18 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
     onChange([...assets, newAsset]);
   };
 
+  /** Sets one addition period and keeps the total in step (an older total-only save moves into Shrawan–Poush). */
+  const updateAddition = (id: string, key: (typeof ADDITION_PERIODS)[number]['key'], value: number) => {
+    onChange(
+      assets.map((asset) => {
+        if (asset.id !== id) return asset;
+        const p = getAdditionPeriods(asset);
+        const next = { additionsFirstHalf: p.first, additionsSecondHalf: p.second, additionsThirdHalf: p.third, [key]: value || 0 };
+        return { ...asset, ...next, totalAdditions: next.additionsFirstHalf + next.additionsSecondHalf + next.additionsThirdHalf };
+      })
+    );
+  };
+
   const removeAsset = (id: string) => {
     onChange(assets.filter((a) => a.id !== id));
   };
@@ -109,6 +128,8 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
           </span>
           All depreciation rates, depreciation amounts, and closing Net Blocks are computed automatically by the system.
           Depreciation calculated here flows directly into the Profit & Loss Account and Cash Flow Statement.
+          Additions made in Magh–Chaitra are depreciated at 2/3 of the rate and in Baishakh–Ashadh at 1/3 (Schedule 2), so
+          depreciation can be less than For Depr. × Rate.
         </div>
       </div>
 
@@ -160,14 +181,19 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="fa-grid w-full text-left border-collapse min-w-[1400px]">
+          <table className="fa-grid w-full text-left border-collapse min-w-[1650px]">
             <thead>
               <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-xs font-bold">
                 <th className="py-3 px-3 w-10 text-center">S.N.</th>
                 <th className="py-3 px-3">Asset Description (सम्पत्तिको नाम)</th>
                 <th className="py-3 px-3 w-40">Block / Category (वर्ग)</th>
                 <th className="py-3 px-3 text-right w-36">Opening WDV (सुरु मौज्दात)</th>
-                <th className="py-3 px-3 text-right w-32">Additions (थप)</th>
+                {ADDITION_PERIODS.map((p) => (
+                  <th key={p.key} className="py-3 px-3 text-right w-32" title={`Depreciated at the ${p.share} this year (Income Tax Act, Schedule 2)`}>
+                    {p.label} ({p.nepali})
+                    <span className="block font-normal text-[10px] text-slate-500">{p.share}</span>
+                  </th>
+                ))}
                 <th className="py-3 px-3 text-right w-28">Disposal (कट्टी)</th>
                 <th className="py-3 px-3 text-right w-36 bg-slate-200/50">For Depr. (कुल आधार)</th>
                 <th className="py-3 px-3 text-center w-16">Rate %</th>
@@ -182,7 +208,7 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
             <tbody className="divide-y divide-slate-200 text-sm">
               {assets.map((asset, index) => {
                 const figures = calculateFixedAssetAmounts(asset);
-                const totalAdds = figures.additions;
+                const periods = getAdditionPeriods(asset);
                 const forDepr = figures.depreciationBase;
                 const deprAmount = figures.depreciation;
                 const netValue = figures.netBookValue;
@@ -236,15 +262,18 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
                       />
                     </td>
 
-                    {/* Additions */}
-                    <td className="py-2.5 px-3 text-right">
-                      <NumberInput
-                        value={asset.totalAdditions || (asset.additionsFirstHalf + asset.additionsSecondHalf + asset.additionsThirdHalf) || ''}
-                        onValueChange={(v) => updateAsset(asset.id, 'totalAdditions', v)}
-                        placeholder="0.00"
-                        className={`w-full text-right bg-slate-50 border border-slate-300 focus:bg-white focus:border-emerald-500 rounded font-mono text-slate-800 ${inputSize}`}
-                      />
-                    </td>
+                    {/* Additions by period */}
+                    {ADDITION_PERIODS.map((p) => (
+                      <td key={p.key} className="py-2.5 px-3 text-right">
+                        <NumberInput
+                          value={periods[p.part] || undefined}
+                          onValueChange={(v) => updateAddition(asset.id, p.key, v)}
+                          placeholder="0.00"
+                          aria-label={`${p.label}, ${asset.name || 'asset'}`}
+                          className={`w-full text-right bg-slate-50 border border-slate-300 focus:bg-white focus:border-emerald-500 rounded font-mono text-slate-800 ${inputSize}`}
+                        />
+                      </td>
+                    ))}
 
                     {/* Disposals */}
                     <td className="py-2.5 px-3 text-right">
@@ -313,9 +342,11 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
                 <td className="py-3 px-3 text-right font-mono text-slate-800">
                   रु. {formatNPR(assets.reduce((s, a) => s + (a.openingBalance || 0), 0))}
                 </td>
-                <td className="py-3 px-3 text-right font-mono text-slate-800">
-                  रु. {formatNPR(assets.reduce((s, a) => s + getFixedAssetAdditions(a), 0))}
-                </td>
+                {ADDITION_PERIODS.map((p) => (
+                  <td key={p.key} className="py-3 px-3 text-right font-mono text-slate-800">
+                    रु. {formatNPR(assets.reduce((s, a) => s + getAdditionPeriods(a)[p.part], 0))}
+                  </td>
+                ))}
                 <td className="py-3 px-3 text-right font-mono text-slate-800">
                   रु. {formatNPR(assets.reduce((s, a) => s + (a.disposalsDuringYear || 0), 0))}
                 </td>

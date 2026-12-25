@@ -87,6 +87,9 @@ export const FixedAssetSchedulePage: React.FC<ReportPageProps> = ({ data, report
             </tr>
           </tbody>
         </table>
+        <p className="mt-1 text-[10px] font-sans text-slate-600">
+          Additions made in Magh–Chaitra are depreciated at 2/3 of the rate and in Baishakh–Ashadh at 1/3 (Income Tax Act, 2058, Schedule 2).
+        </p>
 
         {/* Previous year: closed at this year's opening WDV; base = that + last year's depreciation */}
         <h4 className="text-xs font-bold font-sans text-slate-900 mt-6 mb-1">F.Y. {prevFY} (Previous Year / अघिल्लो वर्ष)</h4>

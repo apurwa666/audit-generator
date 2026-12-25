@@ -31,7 +31,7 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
                   <td className="py-1 px-3 text-right border-r border-slate-700 w-36">{formatNPR(data.capital.openingCapital)}</td>
                   <td className="py-1 px-3 text-right w-36">{formatNPR(data.capital.previousYearCapital)}</td>
                 </tr>
-                {data.capital.additionalInvestment > 0 && (
+                {((data.capital.additionalInvestment || 0) !== 0 || (data.capital.previousYearAdditional || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">Additional Investment</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.capital.additionalInvestment)}</td>
@@ -113,14 +113,14 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
                   <td className="py-1 px-3 text-right border-r border-slate-700 w-36">{formatNPR(data.currentAssets.sundryDebtors)}</td>
                   <td className="py-1 px-3 text-right w-36">{formatNPR(data.currentAssets.previousYearSundryDebtors)}</td>
                 </tr>
-                {(report.vatReceivableCurrent > 0 || (data.currentAssets.previousYearVatReceivable || 0) !== 0) && (
+                {(report.vatReceivableCurrent !== 0 || (data.currentAssets.previousYearVatReceivable || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">VAT Receivable</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(report.vatReceivableCurrent)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentAssets.previousYearVatReceivable)}</td>
                   </tr>
                 )}
-                {data.currentAssets.advanceIncomeTax > 0 && (
+                {((data.currentAssets.advanceIncomeTax || 0) !== 0 || (data.currentAssets.previousYearAdvanceIncomeTax || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">Advance Income Tax</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentAssets.advanceIncomeTax)}</td>
@@ -152,63 +152,63 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
                   <td className="py-1 px-3 text-right border-r border-slate-700 w-36">{formatNPR(data.currentLiabilities.sundryCreditors)}</td>
                   <td className="py-1 px-3 text-right w-36">{formatNPR(data.currentLiabilities.previousYearSundryCreditors)}</td>
                 </tr>
-                {data.currentLiabilities.bankOverdraft > 0 && (
+                {((data.currentLiabilities.bankOverdraft || 0) !== 0 || (data.currentLiabilities.previousYearBankOverdraft || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">Bank Overdraft / Short-Term Loan</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentLiabilities.bankOverdraft)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentLiabilities.previousYearBankOverdraft)}</td>
                   </tr>
                 )}
-                {data.currentLiabilities.auditFeePayable > 0 && (
+                {((data.currentLiabilities.auditFeePayable || 0) !== 0 || (data.currentLiabilities.previousYearAuditFeePayable || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">Audit Fee Payable</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentLiabilities.auditFeePayable)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentLiabilities.previousYearAuditFeePayable)}</td>
                   </tr>
                 )}
-                {data.currentLiabilities.tdsOnAuditFeePayable > 0 && (
+                {((data.currentLiabilities.tdsOnAuditFeePayable || 0) !== 0 || (data.currentLiabilities.previousYearTdsOnAuditFeePayable || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">TDS on Audit Fee Payable (1.5%)</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentLiabilities.tdsOnAuditFeePayable)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentLiabilities.previousYearTdsOnAuditFeePayable)}</td>
                   </tr>
                 )}
-                {data.currentLiabilities.tdsOnHouseRentPayable > 0 && (
+                {((data.currentLiabilities.tdsOnHouseRentPayable || 0) !== 0 || (data.currentLiabilities.previousYearTdsOnHouseRentPayable || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">TDS on House Rent Payable (10%)</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentLiabilities.tdsOnHouseRentPayable)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentLiabilities.previousYearTdsOnHouseRentPayable)}</td>
                   </tr>
                 )}
-                {data.currentLiabilities.tdsOnTransportationPayable > 0 && (
+                {((data.currentLiabilities.tdsOnTransportationPayable || 0) !== 0 || (data.currentLiabilities.previousYearTdsOnTransportationPayable || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">TDS on Transportation Payable</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentLiabilities.tdsOnTransportationPayable)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentLiabilities.previousYearTdsOnTransportationPayable)}</td>
                   </tr>
                 )}
-                {data.currentLiabilities.salaryTdsPayable > 0 && (
+                {((data.currentLiabilities.salaryTdsPayable || 0) !== 0 || (data.currentLiabilities.previousYearSalaryTdsPayable || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">Salary TDS Payable</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentLiabilities.salaryTdsPayable)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentLiabilities.previousYearSalaryTdsPayable)}</td>
                   </tr>
                 )}
-                {data.currentLiabilities.interestPayable > 0 && (
+                {((data.currentLiabilities.interestPayable || 0) !== 0 || (data.currentLiabilities.previousYearInterestPayable || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">Interest Payable on Loan</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentLiabilities.interestPayable)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentLiabilities.previousYearInterestPayable)}</td>
                   </tr>
                 )}
-                {data.currentLiabilities.otherPayables > 0 && (
+                {((data.currentLiabilities.otherPayables || 0) !== 0 || (data.currentLiabilities.previousYearOtherPayables || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">Other Payables / Proprietor Account</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentLiabilities.otherPayables)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentLiabilities.previousYearOtherPayables)}</td>
                   </tr>
                 )}
-                {(report.vatPayableCurrent > 0 || report.vatPayablePrevious > 0) && (
+                {(report.vatPayableCurrent !== 0 || report.vatPayablePrevious !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">VAT Payable (भ्याट तिर्नुपर्ने)</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(report.vatPayableCurrent)}</td>
@@ -217,8 +217,8 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
                 )}
                 <tr className="bg-slate-100 font-bold">
                   <td className="py-1 px-3 border-r border-slate-700 font-sans">Total Accounts Payables & Provisions</td>
-                  <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(report.totalPayablesCurrent)}</td>
-                  <td className="py-1 px-3 text-right">{formatNPR(report.totalPayablesPrevious)}</td>
+                  <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(report.schedule6PayablesCurrent)}</td>
+                  <td className="py-1 px-3 text-right">{formatNPR(report.schedule6PayablesPrevious)}</td>
                 </tr>
               </tbody>
             </table>
@@ -256,17 +256,17 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
                 </tr>
                 <tr>
                   <td className="py-1 px-3 border-r border-slate-700 font-sans">Add: Purchases during the year (कुल खरिद)</td>
-                  <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.trading.purchases)}</td>
-                  <td className="py-1 px-3 text-right">{formatNPR(data.trading.previousYearPurchases)}</td>
+                  <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(report.purchasesCurrent)}</td>
+                  <td className="py-1 px-3 text-right">{formatNPR(report.purchasesPrevious)}</td>
                 </tr>
-                {data.trading.localTransportation > 0 && (
+                {((data.trading.localTransportation || 0) !== 0 || (data.trading.previousYearLocalTransportation || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">Add: Local Transportation & Freight</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.trading.localTransportation)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.trading.previousYearLocalTransportation)}</td>
                   </tr>
                 )}
-                {data.trading.directWages > 0 && (
+                {((data.trading.directWages || 0) !== 0 || (data.trading.previousYearDirectWages || 0) !== 0) && (
                   <tr>
                     <td className="py-1 px-3 border-r border-slate-700 font-sans">Add: Direct Wages & Production Labor</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.trading.directWages)}</td>

@@ -156,8 +156,8 @@ export const BalanceSheetPage: React.FC<ReportPageProps> = ({ data, report, curr
             <tr>
               <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Accounts Payables & Provisions (साहु तथा तिर्नुपर्ने)</td>
               <td className="py-1 px-2 text-center border-r border-slate-800 font-sans">6</td>
-              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.totalPayablesCurrent)}</td>
-              <td className="py-1 px-3 text-right">{formatNPR(report.totalPayablesPrevious)}</td>
+              <td className="py-1 px-3 text-right border-r border-slate-800">{formatNPR(report.schedule6PayablesCurrent)}</td>
+              <td className="py-1 px-3 text-right">{formatNPR(report.schedule6PayablesPrevious)}</td>
             </tr>
             <tr>
               <td className="py-1 pl-6 pr-3 border-r border-slate-800 font-sans">Provision for Tax (आयकर व्यवस्था)</td>

@@ -449,7 +449,7 @@ export function d3Notes(data: AuditData, report: CalculatedReport, f: D3Figures)
       title: 'Inventories / Material Consumed',
       rows: [
         line('Opening Stock', undefined, p(n(t.openingStock), n(t.previousYearOpeningStock))),
-        line('Add: Purchase', undefined, p(n(t.purchases), n(t.previousYearPurchases))),
+        line('Add: Purchase', undefined, p(report.purchasesCurrent, report.purchasesPrevious)),
         line('Loading & Unloading / Transportation', undefined, p(n(t.localTransportation), n(t.previousYearLocalTransportation))),
         line('Direct Wages', undefined, p(n(t.directWages), n(t.previousYearDirectWages))),
         line('Cost Of Goods Available', undefined, costAvailable, 'subtotal'),

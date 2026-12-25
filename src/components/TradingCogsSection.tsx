@@ -105,7 +105,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
                   <NumberInput
-                    value={trading.useVatRegisterTotals ? report.totalTaxableSalesVatRec : (trading.sales || '')}
+                    value={trading.useVatRegisterTotals ? report.salesCurrent : (trading.sales || '')}
                     onValueChange={(v) => updateField('sales', v)}
                     disabled={trading.useVatRegisterTotals}
                     readOnly={trading.useVatRegisterTotals}
@@ -206,7 +206,7 @@ export const TradingCogsSection: React.FC<TradingCogsSectionProps> = ({
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">रु.</span>
                   <NumberInput
-                    value={trading.useVatRegisterTotals ? report.totalTaxablePurchaseVatRec : (trading.purchases || '')}
+                    value={trading.useVatRegisterTotals ? report.purchasesCurrent : (trading.purchases || '')}
                     onValueChange={(v) => updateField('purchases', v)}
                     disabled={trading.useVatRegisterTotals}
                     readOnly={trading.useVatRegisterTotals}

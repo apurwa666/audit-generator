@@ -1,6 +1,6 @@
 import { AuditData, AuditTab, CalculatedReport } from '../types/audit';
 import { calculateAllDaybookMonths, isDaybookEntryFilled } from './daybookCalculations';
-import { formatNPR, getSuggestedVatOpening } from './auditCalculations';
+import { formatNPR, getFixedAssetAdditions, getSuggestedVatOpening } from './auditCalculations';
 import { d3CashFlow, getD3Figures } from './d3Statements';
 
 /**
@@ -269,6 +269,24 @@ export function runAuditChecks(data: AuditData, report: CalculatedReport): Audit
       tab: 'trading',
     });
   }
+
+  // 14. A disposal can't be more than the asset's opening value plus additions. (Under Schedule 2 the
+  // excess sale price is income of the year; the schedule here would just stop at zero and the
+  // balance sheet would no longer agree.)
+  data.fixedAssets.forEach((asset) => {
+    const available = (asset.openingBalance || 0) + getFixedAssetAdditions(asset);
+    const excess = (asset.disposalsDuringYear || 0) - available;
+    if (excess >= TOLERANCE) {
+      add({
+        id: `disposal-exceeds-asset-${asset.id}`,
+        ok: false,
+        severity: 'error',
+        title: `बिक्री रकम सम्पत्तिभन्दा बढी (Disposal more than the asset: ${asset.name})`,
+        detail: `Disposals ${rs(asset.disposalsDuringYear)} exceed opening value plus additions ${rs(available)} by ${rs(excess)}. Under the Income Tax Act the excess is a gain to include in income; enter it as other income and limit the disposal to ${rs(available)}.`,
+        tab: 'fixedAssets',
+      });
+    }
+  });
 
   return checks;
 }

@@ -39,10 +39,10 @@ export const TradingAccountPage: React.FC<ReportPageProps> = ({ data, report, cu
             <tr>
               <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Add: Purchases during the year (वर्षभरिको खरिद)</td>
               <td className="py-1.5 px-2 text-center border-r border-slate-800 font-sans">10</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800">{formatNPR(data.trading.purchases)}</td>
-              <td className="py-1.5 px-3 text-right">{formatNPR(data.trading.previousYearPurchases)}</td>
+              <td className="py-1.5 px-3 text-right border-r border-slate-800">{formatNPR(report.purchasesCurrent)}</td>
+              <td className="py-1.5 px-3 text-right">{formatNPR(report.purchasesPrevious)}</td>
             </tr>
-            {data.trading.localTransportation > 0 && (
+            {((data.trading.localTransportation || 0) !== 0 || (data.trading.previousYearLocalTransportation || 0) !== 0) && (
               <tr>
                 <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Add: Local Transportation & Freight Inwards (ढुवानी खर्च)</td>
                 <td className="py-1.5 px-2 text-center border-r border-slate-800 font-sans">10</td>
@@ -50,7 +50,7 @@ export const TradingAccountPage: React.FC<ReportPageProps> = ({ data, report, cu
                 <td className="py-1.5 px-3 text-right">{formatNPR(data.trading.previousYearLocalTransportation)}</td>
               </tr>
             )}
-            {data.trading.directWages > 0 && (
+            {((data.trading.directWages || 0) !== 0 || (data.trading.previousYearDirectWages || 0) !== 0) && (
               <tr>
                 <td className="py-1.5 px-3 border-r border-slate-800 font-sans">Add: Direct Wages & Production Labor (प्रत्यक्ष ज्याला)</td>
                 <td className="py-1.5 px-2 text-center border-r border-slate-800 font-sans">10</td>
@@ -82,8 +82,8 @@ export const TradingAccountPage: React.FC<ReportPageProps> = ({ data, report, cu
             <tr>
               <td className="py-1.5 px-3 border-r border-slate-800 font-sans font-semibold">Sales Revenue from Operations (बिक्री आम्दानी)</td>
               <td className="py-1.5 px-2 text-center border-r border-slate-800 font-sans">9</td>
-              <td className="py-1.5 px-3 text-right border-r border-slate-800 font-bold">{formatNPR(report.totalIncomeCurrent)}</td>
-              <td className="py-1.5 px-3 text-right font-bold">{formatNPR(report.totalIncomePrevious)}</td>
+              <td className="py-1.5 px-3 text-right border-r border-slate-800 font-bold">{formatNPR(report.salesCurrent)}</td>
+              <td className="py-1.5 px-3 text-right font-bold">{formatNPR(report.salesPrevious)}</td>
             </tr>
             <tr>
               <td className="py-1.5 px-3 border-r border-slate-800 font-sans text-slate-700">Less: Cost of Goods Sold / COGS (बिक्री लागत)</td>
