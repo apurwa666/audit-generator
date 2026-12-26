@@ -92,7 +92,7 @@ export function calculateVatRunningPayable(records: VatMonthRecord[], opening = 
   return records.map((m) => {
     const purchaseVat = getPurchaseVat(m) + (m.thapGhatPurchaseVat || 0);
     const salesVat = getSalesVat(m) + (m.thapGhatSalesVat || 0);
-    running = Math.round((running + purchaseVat - salesVat) * 100) / 100;
+    running = Math.round((running + salesVat - purchaseVat) * 100) / 100;
     return running;
   });
 }
