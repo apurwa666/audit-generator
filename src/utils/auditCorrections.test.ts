@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calculateAuditReport, calculateFixedAssetAmounts, getAdditionPeriods, getFixedAssetAdditions } from './auditCalculations';
+import { calculateAuditReport, calculateFixedAssetAmounts, getAdditionPeriods, getFixedAssetAdditions, taxSlabBands } from './auditCalculations';
+import { rollForwardToNextYear } from './rollForward';
 import { assessmentYear, taxComputationRows } from './taxComputation';
 import { runAuditChecks } from './auditChecks';
 import { makeBalancedAudit, withVatMonths } from '../test/auditFixture';
@@ -120,5 +121,29 @@ describe('disposal check', () => {
     data.fixedAssets = [asset({ id: 'x', openingBalance: 50_000, disposalsDuringYear: 80_000 })];
     const failed = runAuditChecks(data, calculateAuditReport(data)).filter((c) => !c.ok).map((c) => c.id);
     expect(failed).toContain('disposal-exceeds-asset-x');
+  });
+});
+
+describe('Schedule-8 tax bands', () => {
+  it("splits a couple's income across the slab and adds up to the tax", () => {
+    const bands = taxSlabBands(2_500_000, 'couple');
+    expect(bands.map((b) => b.from)).toEqual([0, 600_000, 800_000, 1_100_000, 2_000_000, 5_000_000]);
+    expect(bands.reduce((s, b) => s + b.income, 0)).toBe(2_500_000);
+    // 2L @10% + 3L @20% + 9L @30% + 5L @36%
+    expect(bands.reduce((s, b) => s + b.tax, 0)).toBeCloseTo(20_000 + 60_000 + 270_000 + 180_000, 2);
+    expect(bands[5].to).toBeNull();
+  });
+
+  it('gives no tax on a loss', () => {
+    expect(taxSlabBands(-50_000, 'individual').every((b) => b.tax === 0 && b.income === 0)).toBe(true);
+  });
+});
+
+describe('depreciation up to last year', () => {
+  it("adds this year's depreciation when rolling forward", () => {
+    const data = makeBalancedAudit();
+    data.fixedAssets = [asset({ openingBalance: 100_000, depreciationUpToLastYear: 40_000 })];
+    const next = rollForwardToNextYear(data, calculateAuditReport(data));
+    expect(next.fixedAssets[0].depreciationUpToLastYear).toBeCloseTo(40_000 + 25_000, 2);
   });
 });

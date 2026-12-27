@@ -56,6 +56,8 @@ export default function App() {
           // Older saves held free-text or A.D. dates; convert them to B.S. YYYY-MM-DD where possible.
           return {
             ...parsed,
+            // The D3 format became the NFRS format; older saves open in it.
+            auditTemplateType: parsed.auditTemplateType === 'D3' ? 'NFRS' : parsed.auditTemplateType,
             client: {
               ...parsed.client,
               regdDate: migrateLegacyDate(parsed.client.regdDate),
@@ -132,7 +134,7 @@ useEffect(() => {
   setShowDashboard(true);
 };
 
-  const handleTemplateTypeChange = (type: 'D2' | 'D3') => {
+  const handleTemplateTypeChange = (type: 'D2' | 'NFRS') => {
     setData((prev) => ({
       ...prev,
       auditTemplateType: type,
@@ -141,7 +143,7 @@ useEffect(() => {
         accountingStandard:
           type === 'D2'
             ? 'Nepal Accounting Standards (NAS)'
-            : 'NAS for MEs (साना संस्थाको लागि नेपाल लेखामान)',
+            : 'NFRS for MEs (Nepal Financial Reporting Standard for Micro Entities)',
       },
     }));
   };
@@ -215,9 +217,9 @@ useEffect(() => {
     setData((prev) => ({ ...prev, ...patch }));
   };
 
-  // The D3 Notes step exists only in the D3 format; leave it if the format changes to D2.
+  // The NFRS Notes step exists only in the NFRS format; leave it if the format changes to D2.
   useEffect(() => {
-    if (activeTab === 'd3Notes' && data.auditTemplateType !== 'D3') setActiveTab('profile');
+    if (activeTab === 'd3Notes' && data.auditTemplateType !== 'NFRS') setActiveTab('profile');
   }, [activeTab, data.auditTemplateType]);
 
   const openTab = (tab: AuditTab) => {
@@ -435,9 +437,9 @@ useEffect(() => {
           },
           {
             icon: <Files size={18} />,
-            label: 'Load D3 sample',
+            label: 'Load NFRS sample',
             description: 'M/S Example Construction Suppliers (made-up)',
-            onSelect: () => loadSample(SAMPLE_D3_MICRO_ENTITY, 'D3'),
+            onSelect: () => loadSample(SAMPLE_D3_MICRO_ENTITY, 'NFRS'),
           },
         ],
         [

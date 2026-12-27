@@ -20,14 +20,23 @@ export const VatReconciliationPage: React.FC<ReportPageProps> = ({ data, report,
 
         {/* 10-Column VAT Table matching IRD Format */}
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse border border-slate-800 text-[9px] font-sans">
+          <table className="w-full table-fixed border-collapse border border-slate-800 text-[8.5px] font-sans">
+            {/* Fixed widths so all eleven columns, Paid included, fit the printed page */}
+            <colgroup>
+              <col className="w-[9%]" />
+              {[12, 10, 6, 6.5, 12, 10, 6, 6.5].map((w, i) => (
+                <col key={i} style={{ width: w + '%' }} />
+              ))}
+              <col className="w-[11%]" />
+              <col className="w-[11%]" />
+            </colgroup>
             <thead>
               <tr className="bg-slate-100 border-b border-slate-800 font-bold text-center">
-                <th rowSpan={2} className="py-2 px-1 border-r border-slate-800 w-28">Month</th>
+                <th rowSpan={2} className="py-2 px-1 border-r border-slate-800">Month</th>
                 <th colSpan={4} className="py-1 px-1 border-r border-slate-800 bg-slate-200">Sales</th>
                 <th colSpan={4} className="py-1 px-1 border-r border-slate-800 bg-slate-200">Purchase</th>
-                <th rowSpan={2} className="py-2 px-1 border-r border-slate-800 text-right w-20">Payable</th>
-                <th rowSpan={2} className="py-2 px-1 text-right w-16">Paid</th>
+                <th rowSpan={2} className="py-2 px-1 border-r border-slate-800 text-right">Payable</th>
+                <th rowSpan={2} className="py-2 px-1 text-right">Paid</th>
               </tr>
               <tr className="bg-slate-50 border-b border-slate-800 font-bold text-right text-[8.5px]">
                 <th className="py-1 px-1 border-r border-slate-800">Taxable Value</th>

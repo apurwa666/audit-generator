@@ -98,7 +98,7 @@ export const TransmittalPage: React.FC<ReportPageProps> = ({ data, currentFormat
               <tr>
                 <td className="py-1 px-3 text-center border-r border-slate-800 font-mono">३</td>
                 <td className="py-1 px-3 border-r border-slate-800 font-semibold">वासलात / वित्तीय अवस्थाको विवरण (Statement of Financial Position - Balance Sheet)</td>
-                <td className="py-1 px-3 text-center border-r border-slate-800 text-slate-600">{currentFormat === 'D3' ? 'NAS for MEs' : 'NAS'}</td>
+                <td className="py-1 px-3 text-center border-r border-slate-800 text-slate-600">{currentFormat === 'NFRS' ? 'NFRS for MEs' : 'NAS'}</td>
                 <td className="py-1 px-3 text-center font-mono">5</td>
               </tr>
               <tr>
@@ -110,7 +110,7 @@ export const TransmittalPage: React.FC<ReportPageProps> = ({ data, currentFormat
               <tr>
                 <td className="py-1 px-3 text-center border-r border-slate-800 font-mono">५</td>
                 <td className="py-1 px-3 border-r border-slate-800 font-semibold">नाफा नोक्सान हिसाब (Statement of Profit or Loss / P&L Account)</td>
-                <td className="py-1 px-3 text-center border-r border-slate-800 text-slate-600">{currentFormat === 'D3' ? 'NAS for MEs' : 'NAS'}</td>
+                <td className="py-1 px-3 text-center border-r border-slate-800 text-slate-600">{currentFormat === 'NFRS' ? 'NFRS for MEs' : 'NAS'}</td>
                 <td className="py-1 px-3 text-center font-mono">7</td>
               </tr>
               <tr>
@@ -122,7 +122,7 @@ export const TransmittalPage: React.FC<ReportPageProps> = ({ data, currentFormat
               <tr>
                 <td className="py-1 px-3 text-center border-r border-slate-800 font-mono">७</td>
                 <td className="py-1 px-3 border-r border-slate-800 font-semibold">स्वामित्व पूँजीमा परिवर्तन सम्बन्धी विवरण (Statement of Changes in Equity)</td>
-                <td className="py-1 px-3 text-center border-r border-slate-800 text-slate-600">{currentFormat === 'D3' ? 'NAS for MEs' : 'NAS'}</td>
+                <td className="py-1 px-3 text-center border-r border-slate-800 text-slate-600">{currentFormat === 'NFRS' ? 'NFRS for MEs' : 'NAS'}</td>
                 <td className="py-1 px-3 text-center font-mono">9</td>
               </tr>
               <tr>
@@ -146,7 +146,7 @@ export const TransmittalPage: React.FC<ReportPageProps> = ({ data, currentFormat
               <tr>
                 <td className="py-1 px-3 text-center border-r border-slate-800 font-mono">११</td>
                 <td className="py-1 px-3 border-r border-slate-800 font-semibold">महत्वपूर्ण लेखा नीतिहरू तथा व्याख्यात्मक टिप्पणीहरू (Accounting Policies & Notes)</td>
-                <td className="py-1 px-3 text-center border-r border-slate-800 text-slate-600">{currentFormat === 'D3' ? 'NAS for MEs' : 'NAS'}</td>
+                <td className="py-1 px-3 text-center border-r border-slate-800 text-slate-600">{currentFormat === 'NFRS' ? 'NFRS for MEs' : 'NAS'}</td>
                 <td className="py-1 px-3 text-center font-mono">14 - 15</td>
               </tr>
               <tr>

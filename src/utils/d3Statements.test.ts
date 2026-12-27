@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculateAuditReport } from './auditCalculations';
-import { d3CashFlow, d3EquityRows, d3FinancialPositionRows, d3IncomeRows, d3Notes, getD3Figures } from './d3Statements';
+import { d3CashFlow, d3CashFlowRows, d3EquityRows, d3FinancialPositionRows, d3IncomeRows, d3Notes, getD3Figures } from './d3Statements';
 import { makeBalancedAudit } from '../test/auditFixture';
 import { AuditData } from '../types/audit';
 
@@ -9,16 +9,16 @@ const build = (data: AuditData) => {
   const f = getD3Figures(data, report);
   return { report, f, sofp: d3FinancialPositionRows(f), income: d3IncomeRows(f, report), cf: d3CashFlow(data, report, f) };
 };
-const row = (rows: { label: string; current?: number; previous?: number }[], label: string) => {
+const row = (rows: { label: string; note?: string; current?: number; previous?: number }[], label: string) => {
   const r = rows.find((x) => x.label === label);
   if (!r) throw new Error(`no row ${label}`);
   return r;
 };
 
-/** A busier audit: every D3-only balance, an overdraft, interest, intangibles and an employee expense. */
+/** A busier audit: every NFRS-only balance, an overdraft, interest, intangibles and an employee expense. */
 function makeD3Audit(): AuditData {
   const data = makeBalancedAudit();
-  data.auditTemplateType = 'D3';
+  data.auditTemplateType = 'NFRS';
   data.adminExpenses = [
     { id: 's', particular: 'Salary & Allowances', nepaliLabel: '', currentYear: 60_000, previousYear: 0, category: 'employee' },
     { id: 'r', particular: 'Rent', nepaliLabel: '', currentYear: 40_000, previousYear: 0 },
@@ -42,28 +42,32 @@ function makeD3Audit(): AuditData {
   return data;
 }
 
-describe('D3 statements', () => {
+describe('NFRS statements', () => {
   it('balances, and agrees with the report totals', () => {
     const data = makeD3Audit();
     const { report, sofp } = build(data);
     expect(report.isBalancedCurrent).toBe(true);
-    expect(row(sofp, 'Total Assets').current).toBeCloseTo(row(sofp, 'Total Equity & Liabilities').current!, 2);
+    expect(row(sofp, 'Total Assets').current).toBeCloseTo(row(sofp, 'Total Equity and Liabilities').current!, 2);
     expect(row(sofp, 'Total Equity').current).toBeCloseTo(report.totalEquityCurrent, 2);
     expect(row(sofp, 'Intangible Assets').current).toBe(8_000);
     expect(row(sofp, 'Investments').current).toBe(20_000);
-    expect(row(sofp, 'Loans & Borrowings').current).toBe(0); // non-current
-    expect(sofp.filter((r) => r.label === 'Loans & Borrowings')[1].current).toBe(30_000); // current: overdraft
-    expect(row(sofp, 'Trade & Other Payables').current).toBe(80_000);
+    expect(row(sofp, 'Loans and Borrowings').note).toBe('3.9'); // non-current
+    expect(row(sofp, 'Loans and Borrowings').current).toBe(0);
+    expect(sofp.filter((r) => r.label === 'Loans and Borrowings')[1].current).toBe(30_000); // current: overdraft
+    expect(row(sofp, 'Trade and Other Payables').current).toBe(80_000);
+    expect(row(sofp, 'Employee Benefits').note).toBe('3.22'); // optional lines appear when used
+    expect(sofp.some((r) => r.label === 'Investment Property')).toBe(false);
   });
 
-  it('groups expenses by nature and lands on the same profit', () => {
+  it('groups expenses as the NFRS income statement does and lands on the same profit', () => {
     const { report, income } = build(makeD3Audit());
-    expect(row(income, 'Material Consumed Expenses').current).toBe(550_000);
-    expect(row(income, 'Employee Benefit Expenses').current).toBe(60_000);
+    expect(row(income, 'Direct Expenses').current).toBe(550_000);
+    expect(row(income, 'Salary').current).toBe(60_000);
     expect(row(income, 'Interest Expenses').current).toBe(4_000);
-    expect(row(income, 'Depreciation & Amortisation Expenses').current).toBe(52_000);
-    expect(row(income, 'Other Expenditure').current).toBe(41_000); // rent + bank charges
-    expect(row(income, 'Net Profit/(Losses) Before Taxation').current).toBe(report.profitBeforeTaxCurrent);
+    expect(row(income, 'Depreciation and Amortisation Expenses').current).toBe(52_000);
+    expect(row(income, 'Administrative Expenses').current).toBe(41_000); // rent + bank charges
+    expect(row(income, 'Profit Before Tax').current).toBe(report.profitBeforeTaxCurrent);
+    expect(row(income, 'Net Profit For the Year').current).toBe(report.netProfitAfterTaxCurrent);
     expect(row(income, 'Total Income').current! - row(income, 'Total Expenses').current!).toBeCloseTo(report.profitBeforeTaxCurrent, 2);
   });
 
@@ -75,7 +79,8 @@ describe('D3 statements', () => {
     expect(cf.current.amortisation).toBe(2_000);
     expect(cf.current.interestExpense + cf.current.interestPaid).toBe(0);
     expect(cf.current.shortTermBorrowings).toBe(30_000);
-    expect(cf.current.saleProceeds).toBe(-20_000); // investments bought
+    expect(cf.current.investmentsLoansDeposits).toBe(-20_000); // investments bought
+    expect(cf.current.saleOfPpe).toBe(0);
     expect(cf.current.provisionsChange).toBe(8_000);
     expect(cf.current.dividendsPaid).toBe(-50_000);
   });
@@ -96,32 +101,67 @@ describe('D3 statements', () => {
     expect(cf.previous.isReconciled).toBe(true);
   });
 
-  it('shows the changes in equity from opening to closing', () => {
+  it('adds the cash flow sections up in the printed layout', () => {
+    const data = makeD3Audit();
+    const { cf } = build(data);
+    const rows = d3CashFlowRows(cf);
+    const val = (label: string) => row(rows, label).current!;
+    // Parts 1 and 2 of operating each end in an unlabelled subtotal, as in the sample layout.
+    const subtotals = rows.filter((r) => r.label === '' && r.style === 'subtotal');
+    expect(subtotals).toHaveLength(2);
+    const sumBetween = (from: string, to: number) => {
+      const start = rows.findIndex((r) => r.label === from);
+      return rows.slice(start, to).reduce((sum, r) => sum + (r.style === 'line' ? r.current ?? 0 : 0), 0);
+    };
+    expect(sumBetween('1. Profit/(Loss) Before Income Tax', rows.indexOf(subtotals[0]))).toBeCloseTo(subtotals[0].current!, 2);
+    expect(subtotals[0].current! + subtotals[1].current!).toBeCloseTo(val('Net Cash Flow From Operational Activities (1+2)'), 2);
+    const investingLines = ['Interest Income after TDS', 'Sales of Fixed Assets', 'Purchase of Fixed Assets', 'Increase or Decrease in Loan or Deposits', 'Tax Paid'];
+    expect(investingLines.reduce((sum, l) => sum + val(l), 0)).toBeCloseTo(val('Net Cash Flow From Investing Activities'), 2);
+    expect(val('Tax Paid')).toBeLessThanOrEqual(0);
+    expect(val('Opening Balance of Cash & Bank Balance') + val('Increase / Decrease in Net Cash Flow (A+B+C)')).toBeCloseTo(
+      val('Closing Balance of Cash & Bank Balance'),
+      2
+    );
+    expect(val('Closing Balance of Cash & Bank Balance')).toBeCloseTo(cf.current.closingCash, 2);
+  });
+
+  it('shows the changes in equity from opening to closing, both years', () => {
     const data = makeD3Audit();
     const { report, f } = build(data);
-    const rows = d3EquityRows(data, report, f, 'start', 'end');
-    expect(rows[0].total).toBeCloseTo(report.totalEquityPrevious, 2);
-    expect(rows[rows.length - 1].total).toBeCloseTo(report.totalEquityCurrent, 2);
-    const movements = rows.slice(1, -1).reduce((s, r) => s + r.total, 0);
-    expect(rows[0].total + movements).toBeCloseTo(rows[rows.length - 1].total, 2);
+    const current = d3EquityRows(data, report, f, 'current');
+    expect(current[0].label).toBe('Opening Balance');
+    expect(current[0].total).toBeCloseTo(report.totalEquityPrevious, 2);
+    expect(current.at(-1)!.total).toBeCloseTo(report.totalEquityCurrent, 2);
+    const restated = current.find((r) => r.label === 'Restated Balance')!;
+    const movements = current.slice(3, -1).reduce((s, r) => s + r.total, 0);
+    expect(restated.total + movements).toBeCloseTo(current.at(-1)!.total, 2);
+    const previous = d3EquityRows(data, report, f, 'previous');
+    expect(previous.at(-1)!.shareCapital).toBeCloseTo(report.totalProprietorFundPrevious, 2);
+    expect(previous.at(-1)!.retainedEarnings).toBeCloseTo(report.reservesBuiltUpPrevious, 2);
   });
 
   it('prints optional notes only when they are used, and every note total ties to its statement line', () => {
     const data = makeD3Audit();
-    const { report, f, sofp } = build(data);
+    const { report, f, sofp, income } = build(data);
     const notes = d3Notes(data, report, f);
     const ids = notes.map((n) => n.id);
-    expect(ids).toContain('3.3');
-    expect(ids).not.toContain('3.10');
+    expect(ids.slice(0, 16)).toEqual(['3.3', '3.4', '3.5', '3.6', '3.7', '3.8', '3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.15', '3.16', '3.17', '3.18']);
+    expect(ids).toContain('3.22');
+    expect(ids).not.toContain('3.19');
     const totalOf = (id: string) => notes.find((n) => n.id === id)!.rows.at(-1)!.current;
-    expect(totalOf('3.5')).toBe(row(sofp, 'Trade & Other Receivables').current);
-    expect(totalOf('3.12')).toBe(row(sofp, 'Trade & Other Payables').current);
+    const byNote = (rows: { note?: string; current?: number }[], id: string) => rows.find((r) => r.note === id)!.current;
+    // (3.4 ends at cost of goods sold; its closing stock line is the balance sheet's inventories.)
+    expect(notes.find((n) => n.id === '3.4')!.rows.find((r) => r.label === 'Less: Closing Stock')!.current).toBe(byNote(sofp, '3.4'));
+    for (const id of ['3.3', '3.5', '3.6', '3.7', '3.8', '3.9', '3.10', '3.11', '3.12']) {
+      if (byNote(sofp, id) !== undefined) expect(totalOf(id)).toBeCloseTo(byNote(sofp, id)!, 2);
+    }
+    for (const id of ['3.13', '3.14', '3.15', '3.16', '3.17', '3.18']) expect(totalOf(id)).toBeCloseTo(byNote(income, id)!, 2);
     expect(totalOf('3.4')).toBe(report.cogsCurrent);
   });
 });
 
-describe('D3 roll-forward', () => {
-  it("rebuilds last year's D3 cash flow from the carried-forward figures", async () => {
+describe('NFRS roll-forward', () => {
+  it("rebuilds last year's NFRS cash flow from the carried-forward figures", async () => {
     const { rollForwardToNextYear } = await import('./rollForward');
     const data = makeD3Audit();
     const { cf } = build(data);
@@ -136,7 +176,7 @@ describe('D3 roll-forward', () => {
   });
 });
 
-describe('D3 sample audit', () => {
+describe('NFRS sample audit', () => {
   it('balances in both years and both cash flows end at the balance-sheet cash', async () => {
     const { SAMPLE_D3_MICRO_ENTITY } = await import('../data/sampleAudits');
     const { runAuditChecks } = await import('./auditChecks');
@@ -144,8 +184,8 @@ describe('D3 sample audit', () => {
     const { report, sofp, cf } = build(data);
     expect(report.isBalancedCurrent).toBe(true);
     expect(report.isBalancedPrevious).toBe(true);
-    expect(row(sofp, 'Total Assets').current).toBeCloseTo(row(sofp, 'Total Equity & Liabilities').current!, 2);
-    expect(row(sofp, 'Total Assets').previous).toBeCloseTo(row(sofp, 'Total Equity & Liabilities').previous!, 2);
+    expect(row(sofp, 'Total Assets').current).toBeCloseTo(row(sofp, 'Total Equity and Liabilities').current!, 2);
+    expect(row(sofp, 'Total Assets').previous).toBeCloseTo(row(sofp, 'Total Equity and Liabilities').previous!, 2);
     expect(cf.current.isReconciled && cf.previous.isReconciled).toBe(true);
     expect(report.cashFlow.current.isReconciled && report.cashFlow.previous.isReconciled).toBe(true);
     const failing = runAuditChecks(data, report).filter((c) => !c.ok).map((c) => c.id);

@@ -2,9 +2,15 @@ import { AdminExpenseItem, AuditData, CalculatedReport, FixedAssetItem } from '.
 import { calculateFixedAssetAmounts, getFixedAssetAdditions, getPreviousYearFixedAssetAmounts } from './auditCalculations';
 
 /**
- * D3 format (NAS for Micro Entities): the statements, notes and cash flow, built once as rows so
+ * NFRS format (NFRS for Micro Entities): the statements, notes and cash flow, built once as rows so
  * the printed report and the Excel export show the same lines. All amounts come from the audit
  * data and the calculated report; nothing here changes a total, only how lines are grouped.
+ * (Internal names still say "d3": this format replaced D3, and saved data keeps its `d3` fields.)
+ *
+ * Note numbers: 3.1 PPE, 3.2 Intangibles, 3.3 Investments, 3.4 Purchase, consumption & stock,
+ * 3.5 Receivables, 3.6 Cash, 3.7 Equity, 3.8 Reserves, 3.9 / 3.10 Loans (non-current / current),
+ * 3.11 Payables, 3.12 Income tax, 3.13 Sales, 3.14 Other income, 3.15 Direct expenses,
+ * 3.16 Interest, 3.17 Administrative expenses, 3.18 Salary; 3.19–3.23 only when used.
  */
 
 export type D3RowStyle = 'heading' | 'subheading' | 'line' | 'subtotal' | 'total' | 'grand';
@@ -38,10 +44,13 @@ export interface D3CashFlowYear {
   provisionsChange: number;
   otherLiabilitiesChange: number;
   cashGenerated: number;
-  incomeTaxPaid: number; // negative
+  incomeTaxPaid: number; // negative; shown under investing, as in the NFRS sample layout
   interestPaid: number; // negative
   operating: number;
-  saleProceeds: number;
+  /** Proceeds from fixed assets sold. */
+  saleOfPpe: number;
+  /** Net change in investments, investment property, loans and deposits (+ = cash in). */
+  investmentsLoansDeposits: number;
   interestDividendReceived: number;
   acquisitionOfPpe: number; // negative
   investing: number;
@@ -64,14 +73,14 @@ const n = (v: number | undefined) => v || 0;
 const isIntangible = (a: FixedAssetItem) => a.block.startsWith('Block E');
 
 /**
- * Whether an expense row goes to 3.20 Employee Benefit Expenses. The choice made on the D3 Notes step wins;
+ * Whether an expense row goes to Note 3.18 Salary. The choice made on the NFRS Notes step wins;
  * until then, rows named like salary, wages, allowances, bonus or staff welfare go there.
  */
 export const isEmployeeExpense = (e: AdminExpenseItem) =>
   e.category ? e.category === 'employee' : /salary|salaries|wage|allowance|bonus|gratuity|provident|staff|employee|तलब|भत्ता|ज्याला/i.test(e.particular || '');
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
-/** Figures the D3 statements group differently from D2. */
+/** Figures the NFRS statements group differently from D2. */
 export function getD3Figures(data: AuditData, report: CalculatedReport) {
   const d3 = data.d3 ?? {};
   const ca = data.currentAssets;
@@ -89,13 +98,15 @@ export function getD3Figures(data: AuditData, report: CalculatedReport) {
 
   const otherPayableLines: [string, number, number][] = [
     ['Salary TDS Payable', n(cl.salaryTdsPayable), n(cl.previousYearSalaryTdsPayable)],
+    ['TDS on Transportation', n(cl.tdsOnTransportationPayable), n(cl.previousYearTdsOnTransportationPayable)],
+    ['Proprietor A/C', n(cl.otherPayables), n(cl.previousYearOtherPayables)],
     ['House Rent TDS Payable', n(cl.tdsOnHouseRentPayable), n(cl.previousYearTdsOnHouseRentPayable)],
-    ['Transportation TDS Payable', n(cl.tdsOnTransportationPayable), n(cl.previousYearTdsOnTransportationPayable)],
     ['Audit Fee Payable', n(cl.auditFeePayable), n(cl.previousYearAuditFeePayable)],
     ['Audit Fee TDS Payable', n(cl.tdsOnAuditFeePayable), n(cl.previousYearTdsOnAuditFeePayable)],
     ['Interest Payable', n(cl.interestPayable), n(cl.previousYearInterestPayable)],
-    ['VAT Payable', report.vatPayableCurrent, report.vatPayablePrevious],
-    ['Director / Proprietor A/C & Other Payables', n(cl.otherPayables), n(cl.previousYearOtherPayables)],
+    // The overdraft is shown in Note 3.10 (Loans and Borrowings); the line stays, as in the sample.
+    ['Bank Over Draft', 0, 0],
+    ...((report.vatPayableCurrent || report.vatPayablePrevious ? [['VAT Payable', report.vatPayableCurrent, report.vatPayablePrevious]] : []) as [string, number, number][]),
   ];
   const otherPayablesCurrent = otherPayableLines.reduce((s, l) => s + l[1], 0);
   const otherPayablesPrevious = otherPayableLines.reduce((s, l) => s + l[2], 0);
@@ -173,114 +184,127 @@ const sum = (...pairs: Pair[]): Pair => ({
 });
 const heading = (label: string, style: D3RowStyle = 'heading'): D3Row => ({ label, style });
 
-/** Statement of Financial Position, D3 layout. */
+/** Statement of Financial Position, NFRS layout. Lines marked optional print only when used. */
 export function d3FinancialPositionRows(f: D3Figures): D3Row[] {
   const nonCurrentAssets = sum(f.ppe, f.intangible, f.investmentProperty, f.nonCurrentReceivables);
   const currentAssets = sum(f.investments, f.inventories, f.receivables, f.cash);
   const equity = sum(f.shareCapital, f.reserves);
   const nonCurrentLiabilities = sum(f.nonCurrentLoans, f.employeeBenefitLiabilities, f.nonCurrentProvisions);
-  const currentLiabilities = sum(f.tradeAndOtherPayables, f.shortTermLoans, f.incomeTax, f.employeeBenefitsPayable, f.currentProvisions);
+  const currentLiabilities = sum(f.shortTermLoans, f.tradeAndOtherPayables, f.incomeTax, f.employeeBenefitsPayable, f.currentProvisions);
   const liabilities = sum(nonCurrentLiabilities, currentLiabilities);
+  const optional = (label: string, note: string, p: Pair): D3Row[] => (p.current || p.previous ? [line(label, note, p)] : []);
   return [
     heading('Assets'),
-    heading('Non Current Assets', 'subheading'),
-    line('Property, Plant & Equipment', '3.1.1', f.ppe),
-    line('Intangible Assets', '3.1.2', f.intangible),
-    line('Investment Property', '3.2', f.investmentProperty),
-    line('Other Receivables', '', f.nonCurrentReceivables),
-    line('Total Non Current Assets', undefined, nonCurrentAssets, 'subtotal'),
+    heading('Non-Current Assets', 'subheading'),
+    line('Property, Plant and Equipment', '3.1', f.ppe),
+    line('Intangible Assets', '3.2', f.intangible),
+    ...optional('Investment Property', '3.19', f.investmentProperty),
+    ...optional('Other Receivables (Non-Current)', '3.19', f.nonCurrentReceivables),
+    line('Total Non-Current Assets', undefined, nonCurrentAssets, 'subtotal'),
     heading('Current Assets', 'subheading'),
     line('Investments', '3.3', f.investments),
-    line('Inventories', '3.4', f.inventories),
-    line('Trade & Other Receivables', '3.5', f.receivables),
-    line('Cash & Cash Equivalents', '3.6', f.cash),
+    line('Inventories (Stock)', '3.4', f.inventories),
+    line('Trade and Other Receivables', '3.5', f.receivables),
+    line('Cash and Cash Equivalents', '3.6', f.cash),
     line('Total Current Assets', undefined, currentAssets, 'subtotal'),
     line('Total Assets', undefined, sum(nonCurrentAssets, currentAssets), 'total'),
-    heading('Equity & Liabilities'),
+    heading('Equity and Liabilities'),
     heading('Equity', 'subheading'),
     line('Share Capital', '3.7', f.shareCapital),
     line('Reserves', '3.8', f.reserves),
     line('Total Equity', undefined, equity, 'subtotal'),
-    heading('Non Current Liabilities', 'subheading'),
-    line('Loans & Borrowings', '3.9', f.nonCurrentLoans),
-    line('Employee Benefit Liabilities', '3.10', f.employeeBenefitLiabilities),
-    line('Provisions', '3.11', f.nonCurrentProvisions),
-    line('Total Non Current Liabilities', undefined, nonCurrentLiabilities, 'subtotal'),
+    heading('Non-Current Liabilities', 'subheading'),
+    line('Loans and Borrowings', '3.9', f.nonCurrentLoans),
+    ...optional('Employee Benefit Liabilities', '3.20', f.employeeBenefitLiabilities),
+    ...optional('Provisions', '3.21', f.nonCurrentProvisions),
+    line('Total Non-Current Liabilities', undefined, nonCurrentLiabilities, 'subtotal'),
     heading('Current Liabilities', 'subheading'),
-    line('Trade & Other Payables', '3.12', f.tradeAndOtherPayables),
-    line('Loans & Borrowings', '3.13', f.shortTermLoans),
-    line('Income Tax Liabilities', '3.14', f.incomeTax),
-    line('Employee Benefits', '3.15', f.employeeBenefitsPayable),
-    line('Provisions', '3.16', f.currentProvisions),
+    line('Loans and Borrowings', '3.10', f.shortTermLoans),
+    line('Trade and Other Payables', '3.11', f.tradeAndOtherPayables),
+    line('Income Tax Liabilities', '3.12', f.incomeTax),
+    ...optional('Employee Benefits', '3.22', f.employeeBenefitsPayable),
+    ...optional('Provisions', '3.23', f.currentProvisions),
     line('Total Current Liabilities', undefined, currentLiabilities, 'subtotal'),
     line('Total Liabilities', undefined, liabilities, 'subtotal'),
-    line('Total Equity & Liabilities', undefined, sum(equity, liabilities), 'grand'),
-  ].filter((r) => r.note !== '' || r.current || r.previous); // 'Other Receivables' only when used
+    line('Total Equity and Liabilities', undefined, sum(equity, liabilities), 'grand'),
+  ];
 }
 
-/** Statement of Income & Expenditure, D3 layout. */
+/** Income Statement, NFRS layout. */
 export function d3IncomeRows(f: D3Figures, report: CalculatedReport): D3Row[] {
-  const income = sum(f.revenue, f.interestIncome, f.otherIncome);
+  const otherIncome = sum(f.interestIncome, f.otherIncome);
+  const income = sum(f.revenue, otherIncome);
   const depreciation = sum(f.depreciation, f.amortisation);
-  const expenses = sum(f.materialConsumed, f.employeeBenefitExpenses, f.interestExpenses, depreciation, f.otherExpenditure);
+  const expenses = sum(f.materialConsumed, f.interestExpenses, depreciation, f.otherExpenditure, f.employeeBenefitExpenses);
   const rows: D3Row[] = [
     heading('Income'),
-    line('Revenue From Operation', '3.17', f.revenue),
-    line('Interest Income', '3.18', f.interestIncome),
-    line('Other Income', '3.19', f.otherIncome),
+    line('Sales (Direct Income)', '3.13', f.revenue),
+    line('Other Income', '3.14', otherIncome),
     line('Total Income', undefined, income, 'subtotal'),
     heading('Expenses'),
-    line('Material Consumed Expenses', '3.4', f.materialConsumed),
-    line('Employee Benefit Expenses', '3.20', f.employeeBenefitExpenses),
-    line('Interest Expenses', '3.21', f.interestExpenses),
-    line('Depreciation & Amortisation Expenses', '3.1', depreciation),
-    line('Other Expenditure', '3.22', f.otherExpenditure),
+    line('Direct Expenses', '3.15', f.materialConsumed),
+    line('Interest Expenses', '3.16', f.interestExpenses),
+    line('Depreciation and Amortisation Expenses', '3.1 & 3.2', depreciation),
+    line('Administrative Expenses', '3.17', f.otherExpenditure),
+    line('Salary', '3.18', f.employeeBenefitExpenses),
     line('Total Expenses', undefined, expenses, 'subtotal'),
-    line('Net Profit/(Losses) Before Taxation', undefined, { current: report.profitBeforeTaxCurrent, previous: report.profitBeforeTaxPrevious }, 'total'),
+    line('Profit Before Tax', undefined, { current: report.profitBeforeTaxCurrent, previous: report.profitBeforeTaxPrevious }, 'total'),
   ];
   if (report.lossAdjustmentCurrent || report.lossAdjustmentPrevious) {
-    rows.push(line('Loss Adjustment of Previous Year', undefined, { current: report.lossAdjustmentCurrent, previous: report.lossAdjustmentPrevious }));
+    rows.push(line('Less: Loss Adjustment of Previous Year', undefined, { current: report.lossAdjustmentCurrent, previous: report.lossAdjustmentPrevious }));
   }
+  const net = { current: report.netProfitAfterTaxCurrent, previous: report.netProfitAfterTaxPrevious };
   rows.push(
-    line('Income Tax Expenses', '3.14', f.incomeTax),
-    line('Profit/(Losses) For The Year', undefined, { current: report.netProfitAfterTaxCurrent, previous: report.netProfitAfterTaxPrevious }, 'grand')
+    line('Income Tax Expenses', '3.12', f.incomeTax),
+    line('Net Profit For the Year', undefined, net, 'total'),
+    line('Balance Carried to Reserve & Surplus', '3.8', net, 'grand')
   );
   return rows;
 }
 
-/** Statement of Changes in Equity, D3 layout: one row per movement, one column per component. */
+/** Statement of Changes in Equity, NFRS layout: one row per movement, one column per component. */
 export interface D3EquityRow {
   label: string;
   shareCapital: number;
   sharePremium: number;
+  revaluationReserves: number;
   retainedEarnings: number;
   otherReserves: number;
   total: number;
   bold?: boolean;
 }
 
-export function d3EquityRows(data: AuditData, report: CalculatedReport, f: D3Figures, prevFYEnd: string, fyEnd: string): D3EquityRow[] {
+/** The changes in equity for one year (`year` = 'current' or 'previous'). */
+export function d3EquityRows(data: AuditData, report: CalculatedReport, f: D3Figures, year: 'current' | 'previous' = 'current'): D3EquityRow[] {
   const row = (label: string, shareCapital: number, retainedEarnings: number, bold = false): D3EquityRow => ({
     label,
     shareCapital,
     sharePremium: 0,
+    revaluationReserves: 0,
     retainedEarnings,
     otherReserves: 0,
     total: shareCapital + retainedEarnings,
     bold,
   });
-  const issued = f.shareCapital.current - f.shareCapital.previous;
+  const current = year === 'current';
+  const openingCapital = current ? f.shareCapital.previous : n(data.capital.previousYearCapital);
+  const openingReserves = current ? f.reserves.previous : n(data.reserves.previousYearOpeningSurplus);
+  const profit = current ? report.netProfitAfterTaxCurrent : report.netProfitAfterTaxPrevious;
+  const drawings = current ? n(data.capital.withdrawalsDrawings) : n(data.previousYear?.drawings);
+  const issued = current ? f.shareCapital.current - f.shareCapital.previous : n(data.capital.previousYearAdditional);
   return [
-    row(`Balance as at ${prevFYEnd}`, f.shareCapital.previous, f.reserves.previous, true),
-    row('Profit For The Year', 0, report.netProfitAfterTaxCurrent),
-    row('Issue Of Share Capital / Capital Introduced', issued, 0),
-    row("Dividends To Shareholders / Proprietor's Drawings", 0, -n(data.capital.withdrawalsDrawings)),
-    row('Other Changes', 0, 0),
-    row(`Balance as at ${fyEnd}`, f.shareCapital.current, f.reserves.current, true),
+    row('Opening Balance', openingCapital, openingReserves),
+    row('Change in Accounting Policy', 0, 0),
+    row('Restated Balance', openingCapital, openingReserves, true),
+    row('Profit for the year', 0, profit),
+    row('Transferred to General Reserves', 0, 0),
+    row('Dividend to Shareholders', 0, -drawings),
+    row('Share Issued', issued, 0),
+    row('Total', openingCapital + issued, openingReserves + profit - drawings, true),
   ];
 }
 
-/** Cash flow statement in the D3 layout, both years. The current year is worked out from the balance sheet. */
+/** Cash flow statement in the NFRS layout, both years. The current year is worked out from the balance sheet. */
 export function d3CashFlow(data: AuditData, report: CalculatedReport, f: D3Figures): { current: D3CashFlowYear; previous: D3CashFlowYear } {
   const cf = data.cashFlowInputs ?? {};
   const d3 = data.d3 ?? {};
@@ -299,8 +323,9 @@ export function d3CashFlow(data: AuditData, report: CalculatedReport, f: D3Figur
       y.profitBeforeTax + y.depreciation + y.amortisation + y.inventoryProvisions + y.interestIncome + y.interestExpense +
       y.securitiesLosses + y.saleOfPpeLosses + y.receivablesChange + y.inventoriesChange + y.payablesChange +
       y.provisionsChange + y.otherLiabilitiesChange;
-    const operating = cashGenerated + y.incomeTaxPaid + y.interestPaid;
-    const investing = y.saleProceeds + y.interestDividendReceived + y.acquisitionOfPpe;
+    // Sample layout: interest paid in operating, income tax paid under investing.
+    const operating = cashGenerated + y.interestPaid;
+    const investing = y.saleOfPpe + y.investmentsLoansDeposits + y.interestDividendReceived + y.acquisitionOfPpe + y.incomeTaxPaid;
     const financing = y.equityIssued + y.nonCurrentBorrowings + y.shortTermBorrowings + y.governmentLoans + y.dividendsPaid;
     const netIncrease = operating + investing + financing;
     const closingCash = y.openingCash + netIncrease + y.exchangeDifference;
@@ -313,7 +338,7 @@ export function d3CashFlow(data: AuditData, report: CalculatedReport, f: D3Figur
     depreciation: f.depreciation.current,
     amortisation: f.amortisation.current,
     inventoryProvisions: 0,
-    interestIncome: -f.interestIncome.current,
+    interestIncome: 0, // interest received stays in operating (inside profit)
     interestExpense: f.interestExpenses.current,
     securitiesLosses: 0,
     saleOfPpeLosses: 0,
@@ -324,15 +349,15 @@ export function d3CashFlow(data: AuditData, report: CalculatedReport, f: D3Figur
     otherLiabilitiesChange: 0,
     incomeTaxPaid: -Math.abs(n(cf.taxPaid)),
     interestPaid: -f.interestExpenses.current,
-    saleProceeds:
-      disposals +
+    saleOfPpe: disposals,
+    investmentsLoansDeposits:
       (f.investments.previous - f.investments.current) -
       (f.investmentProperty.current - f.investmentProperty.previous) -
       (f.nonCurrentReceivables.current - f.nonCurrentReceivables.previous) +
       n(cf.loansChange) +
       n(cf.depositsChange) +
       n(cf.investment),
-    interestDividendReceived: f.interestIncome.current,
+    interestDividendReceived: 0,
     acquisitionOfPpe: -additions,
     equityIssued: f.shareCapital.current - f.shareCapital.previous,
     nonCurrentBorrowings: f.nonCurrentLoans.current - f.nonCurrentLoans.previous,
@@ -349,7 +374,7 @@ export function d3CashFlow(data: AuditData, report: CalculatedReport, f: D3Figur
     depreciation: f.depreciation.previous,
     amortisation: f.amortisation.previous,
     inventoryProvisions: 0,
-    interestIncome: -f.interestIncome.previous,
+    interestIncome: 0,
     interestExpense: f.interestExpenses.previous,
     securitiesLosses: 0,
     saleOfPpeLosses: 0,
@@ -360,12 +385,12 @@ export function d3CashFlow(data: AuditData, report: CalculatedReport, f: D3Figur
     otherLiabilitiesChange: n(cf.previousYearOtherLiabilitiesChange),
     incomeTaxPaid: -Math.abs(n(cf.previousYearTaxPaid)),
     interestPaid: -f.interestExpenses.previous,
-    saleProceeds:
-      Math.abs(n(cf.previousYearSaleOfFixedAssets)) +
+    saleOfPpe: Math.abs(n(cf.previousYearSaleOfFixedAssets)),
+    investmentsLoansDeposits:
       n(cf.previousYearLoansChange) +
       n(cf.previousYearDepositsChange) +
       n(cf.previousYearInvestment),
-    interestDividendReceived: f.interestIncome.previous,
+    interestDividendReceived: 0,
     acquisitionOfPpe: -Math.abs(n(cf.previousYearPurchaseOfFixedAssets)),
     equityIssued: cf.previousYearCapitalChange ?? n(data.capital.previousYearAdditional),
     nonCurrentBorrowings: n(cf.previousYearLoanChange),
@@ -380,173 +405,228 @@ export function d3CashFlow(data: AuditData, report: CalculatedReport, f: D3Figur
   return { current, previous };
 }
 
-/** The D3 cash flow statement as rows (both years). */
+/** The cash flow statement as rows (both years), in the NFRS sample's layout. */
 export function d3CashFlowRows(cf: { current: D3CashFlowYear; previous: D3CashFlowYear }): D3Row[] {
-  const r = (label: string, key: keyof D3CashFlowYear, style: D3RowStyle = 'line'): D3Row => ({
-    label,
-    current: cf.current[key] as number,
-    previous: cf.previous[key] as number,
-    style,
-  });
+  const v = (pick: (y: D3CashFlowYear) => number): Pair => ({ current: pick(cf.current), previous: pick(cf.previous) });
+  const r = (label: string, pick: (y: D3CashFlowYear) => number, style: D3RowStyle = 'line'): D3Row => line(label, undefined, v(pick), style);
+  const part1 = (y: D3CashFlowYear) =>
+    y.profitBeforeTax + y.depreciation + y.amortisation + y.inventoryProvisions + y.securitiesLosses + y.interestExpense + y.interestIncome + y.saleOfPpeLosses;
+  const part2 = (y: D3CashFlowYear) =>
+    y.receivablesChange + y.payablesChange + y.provisionsChange + y.otherLiabilitiesChange + y.interestPaid + y.inventoriesChange;
   return [
-    heading('Cash Flow From Operating Activities'),
-    r('Profit/(Losses) For The Year (Before Tax)', 'profitBeforeTax'),
-    heading('Adjustments To Reconcile Surplus/(Deficit) To Net Cash Flows:', 'subheading'),
-    heading('Non Cash Items:', 'subheading'),
-    r('Depreciation & Impairment Of PPE', 'depreciation'),
-    r('Amortization & Impairment Of Intangible Assets', 'amortisation'),
-    r('Provision & Losses On Inventories', 'inventoryProvisions'),
-    r('Interest Income', 'interestIncome'),
-    r('Interest Expense', 'interestExpense'),
-    r('Losses/(Gains) On Securities', 'securitiesLosses'),
-    r('Loss/(Gain) From Sale Of PPE', 'saleOfPpeLosses'),
-    heading('Working Capital Adjustments:', 'subheading'),
-    r('Increase/Decrease In Accounts Receivable', 'receivablesChange'),
-    r('Increase/Decrease In Inventories', 'inventoriesChange'),
-    r('Increase/Decrease In Accounts Payable', 'payablesChange'),
-    r('Increase/Decrease In Provisions', 'provisionsChange'),
-    r('Increase/Decrease In Other Liabilities', 'otherLiabilitiesChange'),
-    r('Cash Generated From Operation', 'cashGenerated', 'subtotal'),
-    heading('Less:', 'subheading'),
-    r('Income Tax Paid', 'incomeTaxPaid'),
-    r('Interest Paid', 'interestPaid'),
-    r('Net Cash Flow From Operating Activities', 'operating', 'total'),
-    heading('Cash Flow From Investing Activities'),
-    r('Proceeds From Sale Of PPE, Investments/Financial Assets', 'saleProceeds'),
-    r('Interest/Dividend Received', 'interestDividendReceived'),
-    r('Acquisition Of PPE', 'acquisitionOfPpe'),
-    r('Net Cash Flow From Investing Activities', 'investing', 'total'),
-    heading('Cash Flow From Financing Activities'),
-    r('Proceeds From The Issue Of Equity & Preference Share', 'equityIssued'),
-    r('Proceeds From Other Non Current Borrowings', 'nonCurrentBorrowings'),
-    r('Proceeds/(Repayment) Of Short Term Borrowings', 'shortTermBorrowings'),
-    r('Repayments Of Government Loans', 'governmentLoans'),
-    r("Dividend Paid / Proprietor's Drawings", 'dividendsPaid'),
-    r('Net Cash Flow From Financing Activities', 'financing', 'total'),
-    r('Net Increase/(Decrease) In Cash & Cash Equivalents', 'netIncrease', 'subtotal'),
-    r('Cash & Cash Equivalents At Beginning', 'openingCash'),
-    r('Exchange (Losses)/Gains On Cash & Cash Equivalents', 'exchangeDifference'),
-    r('Cash & Cash Equivalents At Ending', 'closingCash', 'grand'),
+    heading('A. Cash From Operating Activities'),
+    r('1. Profit/(Loss) Before Income Tax', (y) => y.profitBeforeTax),
+    r('Depreciation', (y) => y.depreciation + y.amortisation),
+    r('Write Off', (y) => y.inventoryProvisions + y.securitiesLosses),
+    r('Interest Expenditure', (y) => y.interestExpense),
+    r('Deferred Expenses W/O', () => 0),
+    r('Loss on Sale of Fixed Assets', (y) => y.saleOfPpeLosses),
+    r('Other Cash Payment', () => 0),
+    line('', undefined, v(part1), 'subtotal'),
+    heading('2. Cash Flow Before Change in Changeable Capital', 'subheading'),
+    r('Increase / Decrease in Current Assets', (y) => y.receivablesChange),
+    r('Increase / Decrease in Current Liabilities', (y) => y.payablesChange + y.provisionsChange + y.otherLiabilitiesChange),
+    r('Interest Payment', (y) => y.interestPaid),
+    r('Stock', (y) => y.inventoriesChange),
+    r('Profit & Loss Sale of Fixed Assets', () => 0),
+    r('Others', () => 0),
+    line('', undefined, v(part2), 'subtotal'),
+    r('Net Cash Flow From Operational Activities (1+2)', (y) => y.operating, 'total'),
+    heading('B. Cash Flow From Investing Activities'),
+    r('Interest Income after TDS', (y) => y.interestDividendReceived),
+    r('Sales of Fixed Assets', (y) => y.saleOfPpe),
+    r('Purchase of Fixed Assets', (y) => y.acquisitionOfPpe),
+    r('Increase or Decrease in Loan or Deposits', (y) => y.investmentsLoansDeposits),
+    r('Tax Paid', (y) => y.incomeTaxPaid),
+    r('Others', () => 0),
+    r('Net Cash Flow From Investing Activities', (y) => y.investing, 'total'),
+    heading('C. Cash Flow From Financing Activities'),
+    r('Contribution of Capital', (y) => y.equityIssued),
+    r('Increase / Decrease Loan', (y) => y.nonCurrentBorrowings + y.governmentLoans),
+    r('Others', (y) => y.shortTermBorrowings),
+    r("Proprietor's Withdrawal", (y) => y.dividendsPaid),
+    r('Net Cash Flow From Financing Activities', (y) => y.financing, 'total'),
+    r('Increase / Decrease in Net Cash Flow (A+B+C)', (y) => y.netIncrease, 'subtotal'),
+    r('Opening Balance of Cash & Bank Balance', (y) => y.openingCash + y.exchangeDifference),
+    r('Closing Balance of Cash & Bank Balance', (y) => y.closingCash, 'grand'),
   ];
 }
 
-/** Notes 3.3 to 3.22 (3.1 is the fixed asset schedule, printed on its own page). */
+/** Notes 3.3 to 3.18 in the NFRS layout, then 3.19–3.23 when used. (3.1 and 3.2 are the asset schedules.) */
 export function d3Notes(data: AuditData, report: CalculatedReport, f: D3Figures): D3Note[] {
   const t = data.trading;
   const ca = data.currentAssets;
   const p = (current: number, previous: number): Pair => ({ current, previous });
   const total = (pair: Pair, label = 'Total') => line(label, undefined, pair, 'total');
   const costAvailable = p(report.costOfGoodsAvailableCurrent, report.costOfGoodsAvailablePrevious);
+  const fromVatRec = t.useVatRegisterTotals && report.salesCurrent !== n(t.sales);
+  const nonVatSales = fromVatRec ? report.totalVatFreeSalesVatRec : 0;
+  const otherReceivables = p(
+    n(ca.advanceIncomeTax) + n(ca.loansAndAdvances) + report.vatReceivableCurrent,
+    n(ca.previousYearAdvanceIncomeTax) + n(ca.previousYearLoansAndAdvances) + n(ca.previousYearVatReceivable)
+  );
+  const tradeReceivables = p(n(ca.sundryDebtors), n(ca.previousYearSundryDebtors));
   const notes: D3Note[] = [
     {
-      id: '3.2',
-      title: 'Investment Property & Other Receivables (Non Current)',
-      rows: [line('Investment Property', undefined, f.investmentProperty), line('Other Receivables', undefined, f.nonCurrentReceivables), total(sum(f.investmentProperty, f.nonCurrentReceivables))],
+      id: '3.3',
+      title: 'Investment',
+      rows: [
+        line('Previous Year', undefined, p(f.investments.previous, 0)),
+        line('Addition', undefined, p(f.investments.current - f.investments.previous, f.investments.previous)),
+        total(f.investments),
+      ],
     },
-    { id: '3.3', title: 'Investments (Current)', rows: [line('Investments', undefined, f.investments), total(f.investments)] },
     {
       id: '3.4',
-      title: 'Inventories / Material Consumed',
+      title: 'Goods Purchase, Consumption and Stock',
       rows: [
         line('Opening Stock', undefined, p(n(t.openingStock), n(t.previousYearOpeningStock))),
-        line('Add: Purchase', undefined, p(report.purchasesCurrent, report.purchasesPrevious)),
-        line('Loading & Unloading / Transportation', undefined, p(n(t.localTransportation), n(t.previousYearLocalTransportation))),
-        line('Direct Wages', undefined, p(n(t.directWages), n(t.previousYearDirectWages))),
-        line('Cost Of Goods Available', undefined, costAvailable, 'subtotal'),
+        line('Add: Purchase On VAT', undefined, p(report.purchasesCurrent, report.purchasesPrevious)),
+        line('Add: Local Transportation Charges', undefined, p(n(t.localTransportation), n(t.previousYearLocalTransportation))),
+        ...(n(t.directWages) || n(t.previousYearDirectWages)
+          ? [line('Add: Direct Wages', undefined, p(n(t.directWages), n(t.previousYearDirectWages)))]
+          : []),
+        line('Cost of Goods Available', undefined, costAvailable, 'subtotal'),
         line('Less: Closing Stock', undefined, f.inventories),
-        total(f.materialConsumed, 'Material Consumed'),
+        total(f.materialConsumed, 'Cost of Goods Sold'),
       ],
     },
     {
       id: '3.5',
-      title: 'Trade & Other Receivables',
+      title: 'Trade and Other Receivables',
       rows: [
+        line('Other Receivable', undefined, otherReceivables, 'subtotal'),
         line('Advance Income Tax', undefined, p(n(ca.advanceIncomeTax), n(ca.previousYearAdvanceIncomeTax))),
+        line('Deposit', undefined, p(n(ca.loansAndAdvances), n(ca.previousYearLoansAndAdvances))),
+        line('Advance to Proprietor', undefined, p(0, 0)),
         line('VAT Receivable', undefined, p(report.vatReceivableCurrent, n(ca.previousYearVatReceivable))),
-        line('Trade Receivable', undefined, p(n(ca.sundryDebtors), n(ca.previousYearSundryDebtors))),
-        line('Loans, Advances & Deposits', undefined, p(n(ca.loansAndAdvances), n(ca.previousYearLoansAndAdvances))),
+        line('Trade Receivable', undefined, tradeReceivables, 'subtotal'),
+        line('Sundry Debtor', undefined, tradeReceivables),
         total(f.receivables),
       ],
     },
-    { id: '3.6', title: 'Cash & Cash Equivalents', rows: [line('Cash & Bank', undefined, f.cash), total(f.cash)] },
+    { id: '3.6', title: 'Cash and Cash Equivalents', rows: [line('Cash in Bank / Hand', undefined, f.cash), total(f.cash)] },
     {
       id: '3.7',
-      title: 'Share Capital',
+      title: 'Equity',
       rows: [
-        line('Proprietor Fund', undefined, p(n(data.capital.openingCapital), n(data.capital.previousYearCapital))),
-        line('Proprietor Investment', undefined, p(n(data.capital.additionalInvestment), n(data.capital.previousYearAdditional))),
+        heading('Fund Equity', 'subheading'),
+        line("Proprietor's Fund", undefined, p(n(data.capital.openingCapital), n(data.capital.previousYearCapital))),
+        line("Proprietor's Investment", undefined, p(n(data.capital.additionalInvestment), n(data.capital.previousYearAdditional))),
         total(f.shareCapital),
       ],
     },
     {
       id: '3.8',
-      title: 'Reserves & Surplus',
+      title: 'Reserve & Surplus',
       rows: [
-        line('Profit Upto Last Year', undefined, p(n(data.reserves.openingSurplus), n(data.reserves.previousYearOpeningSurplus))),
+        line('Profit up to Last Year', undefined, p(n(data.reserves.openingSurplus), n(data.reserves.previousYearOpeningSurplus))),
         line('Add: Profit During The Year', undefined, p(report.netProfitAfterTaxCurrent, report.netProfitAfterTaxPrevious)),
         line('Total', undefined, p(n(data.reserves.openingSurplus) + report.netProfitAfterTaxCurrent, n(data.reserves.previousYearOpeningSurplus) + report.netProfitAfterTaxPrevious), 'subtotal'),
-        line('Less: Withdrawal', undefined, p(n(data.capital.withdrawalsDrawings), n(data.previousYear?.drawings))),
+        line('Less: Drawing', undefined, p(n(data.capital.withdrawalsDrawings), n(data.previousYear?.drawings))),
         line('Balance Carried To Balance Sheet', undefined, p(report.closingReservesAndSurplusCurrent, report.reservesBuiltUpPrevious), 'total'),
       ],
     },
     {
       id: '3.9',
-      title: 'Loans & Borrowings (Non Current)',
+      title: 'Non-Current Liabilities: Loans and Borrowings',
       rows: [
-        line('Long Term Bank Loan / Hire Purchase Loan', undefined, p(n(data.nonCurrentLiabilities.longTermBankLoans), n(data.nonCurrentLiabilities.previousYearLongTermBankLoans))),
-        line('Other Long Term Borrowings', undefined, p(n(data.nonCurrentLiabilities.otherLongTermBorrowings), n(data.nonCurrentLiabilities.previousYearOtherLongTermBorrowings))),
-        total(f.nonCurrentLoans, 'Balance Carried To Balance Sheet'),
+        line('Long Term Loan', undefined, f.nonCurrentLoans),
+        line('Addition', undefined, p(0, 0)),
+        total(f.nonCurrentLoans),
       ],
     },
-    { id: '3.10', title: 'Employee Benefit Liabilities (Non Current)', rows: [line('Gratuity, Leave & Other Benefits', undefined, f.employeeBenefitLiabilities), total(f.employeeBenefitLiabilities)] },
-    { id: '3.11', title: 'Provisions (Non Current)', rows: [line('Provisions', undefined, f.nonCurrentProvisions), total(f.nonCurrentProvisions)] },
     {
-      id: '3.12',
-      title: 'Trade & Other Payables',
+      id: '3.10',
+      title: 'Current Liabilities: Loans and Borrowings',
+      rows: [line('Bank (Short Term Loan)', undefined, f.shortTermLoans), line('Demand Loan', undefined, p(0, 0)), total(f.shortTermLoans)],
+    },
+    {
+      id: '3.11',
+      title: 'Trade and Other Payables',
       rows: [
-        line('Other Payable', undefined, f.otherPayables, 'subtotal'),
+        line('Others Payable', undefined, f.otherPayables, 'subtotal'),
         ...f.otherPayableLines.map(([label, c, pr]) => line(label, undefined, p(c, pr))),
         line('Trade Payable', undefined, f.tradePayables, 'subtotal'),
-        line('Sundry Creditors', undefined, f.tradePayables),
+        line('Sundry Creditor', undefined, f.tradePayables),
         total(f.tradeAndOtherPayables),
       ],
     },
-    { id: '3.13', title: 'Loans & Borrowings (Current)', rows: [line('Short Term Loan / Bank Overdraft', undefined, f.shortTermLoans), total(f.shortTermLoans, 'Balance Carried To Balance Sheet')] },
-    { id: '3.14', title: 'Income Tax Liabilities', rows: [line('Provision For Tax', undefined, f.incomeTax), total(f.incomeTax)] },
-    { id: '3.15', title: 'Employee Benefits (Current)', rows: [line('Salary & Benefits Payable', undefined, f.employeeBenefitsPayable), total(f.employeeBenefitsPayable)] },
-    { id: '3.16', title: 'Provisions (Current)', rows: [line('Provisions', undefined, f.currentProvisions), total(f.currentProvisions)] },
-    { id: '3.17', title: 'Revenue From Operation', rows: [line('Sales', undefined, f.revenue), total(f.revenue)] },
-    { id: '3.18', title: 'Interest Income', rows: [line('Interest From Bank', undefined, f.interestIncome), total(f.interestIncome)] },
-    { id: '3.19', title: 'Other Income', rows: [line('Other Income', undefined, f.otherIncome), total(f.otherIncome)] },
+    { id: '3.12', title: 'Income Tax Liabilities', rows: [line('Provision for Tax', undefined, f.incomeTax), total(f.incomeTax)] },
     {
-      id: '3.20',
-      title: 'Employee Benefit Expenses',
+      id: '3.13',
+      title: 'Sales',
+      rows: [
+        line('Sales', undefined, p(f.revenue.current - nonVatSales, f.revenue.previous)),
+        line('Non VAT Sales', undefined, p(nonVatSales, 0)),
+        total(f.revenue),
+      ],
+    },
+    {
+      id: '3.14',
+      title: 'Others Income',
+      rows: [
+        line('Interest Income', undefined, f.interestIncome),
+        line('Others Income', undefined, f.otherIncome),
+        total(sum(f.interestIncome, f.otherIncome)),
+      ],
+    },
+    {
+      id: '3.15',
+      title: 'Direct Expenses',
+      rows: [
+        line('Consumption — Note 3.4 (COGS)', undefined, f.materialConsumed),
+        line('Consumables', undefined, p(0, 0)),
+        line('Wages', undefined, p(0, 0)),
+        total(f.materialConsumed),
+      ],
+    },
+    {
+      id: '3.16',
+      title: 'Interest On Loan',
+      rows: [line('Interest on Loan', undefined, f.interestExpenses), line('Interest on Others', undefined, p(0, 0)), total(f.interestExpenses)],
+    },
+    {
+      id: '3.17',
+      title: 'Administrative Expenses',
+      rows: [
+        ...f.otherExpenseItems.map((e) => line(e.particular, undefined, p(n(e.currentYear), n(e.previousYear)))),
+        ...(f.bankCharges.current || f.bankCharges.previous ? [line('Bank Charges', undefined, f.bankCharges)] : []),
+        total(f.otherExpenditure),
+      ],
+    },
+    {
+      id: '3.18',
+      title: 'Salary',
       rows: [
         ...f.employeeExpenseItems.map((e) => line(e.particular, undefined, p(n(e.currentYear), n(e.previousYear)))),
         total(f.employeeBenefitExpenses),
       ],
     },
-    { id: '3.21', title: 'Interest Expenses', rows: [line('Interest On Loan', undefined, f.interestExpenses), total(f.interestExpenses)] },
     {
-      id: '3.22',
-      title: 'Other Expenses',
+      id: '3.19',
+      title: 'Investment Property and Other Receivables (Non-Current)',
       rows: [
-        ...f.otherExpenseItems.map((e) => line(e.particular, undefined, p(n(e.currentYear), n(e.previousYear)))),
-        line('Bank Charges', undefined, f.bankCharges),
-        total(f.otherExpenditure),
+        line('Investment Property', undefined, f.investmentProperty),
+        line('Other Receivables', undefined, f.nonCurrentReceivables),
+        total(sum(f.investmentProperty, f.nonCurrentReceivables)),
       ],
     },
+    { id: '3.20', title: 'Employee Benefit Liabilities (Non-Current)', rows: [line('Gratuity, Leave and Other Benefits', undefined, f.employeeBenefitLiabilities), total(f.employeeBenefitLiabilities)] },
+    { id: '3.21', title: 'Provisions (Non-Current)', rows: [line('Provisions', undefined, f.nonCurrentProvisions), total(f.nonCurrentProvisions)] },
+    { id: '3.22', title: 'Employee Benefits (Current)', rows: [line('Salary and Benefits Payable', undefined, f.employeeBenefitsPayable), total(f.employeeBenefitsPayable)] },
+    { id: '3.23', title: 'Provisions (Current)', rows: [line('Provisions', undefined, f.currentProvisions), total(f.currentProvisions)] },
   ];
-  // Optional notes are printed only when they have something in them.
-  const optional = new Set(['3.2', '3.3', '3.10', '3.11', '3.15', '3.16', '3.18', '3.19', '3.21']);
+  // Notes 3.19–3.23 print only when they have something in them.
+  const optional = new Set(['3.19', '3.20', '3.21', '3.22', '3.23']);
   return notes.filter((note) => !optional.has(note.id) || note.rows.some((r) => r.current || r.previous));
 }
 
-/** Depreciation rates in use, for the accounting policy note (e.g. "Furniture & Fixtures: 25%"). */
-export function d3DepreciationRates(data: AuditData): string[] {
+/** Depreciation rates in use, for the accounting policy note (2.2.4). */
+export function d3DepreciationRates(data: AuditData): { name: string; rate: number }[] {
   const seen = new Map<string, number>();
   data.fixedAssets.forEach((a) => {
     if (a.name && !seen.has(a.name)) seen.set(a.name, a.ratePercent);
   });
-  return [...seen].map(([name, rate]) => `${name}: ${rate}%`);
+  return [...seen].map(([name, rate]) => ({ name, rate }));
 }

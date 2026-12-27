@@ -33,8 +33,8 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
   const inputs = data.cashFlowInputs ?? {};
   const currentFY = data.client.currentFiscalYear || 'this year';
   const prevFY = data.client.previousFiscalYear || 'previous year';
-  const isD3 = data.auditTemplateType === 'D3';
-  // D3 prints its own layout; this step follows whichever format the report uses.
+  const isD3 = data.auditTemplateType === 'NFRS';
+  // NFRS prints its own layout; this step follows whichever format the report uses.
   const shown: { current: CashFlowYear | D3CashFlowYear; previous: CashFlowYear | D3CashFlowYear } = isD3
     ? d3CashFlow(data, report, getD3Figures(data, report))
     : report.cashFlow;
@@ -118,24 +118,24 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
   ];
 
   const d3PreviousFields: FieldDef[] = [
-    { key: 'previousYearReceivablesChange', label: 'Increase/Decrease In Accounts Receivable', signed: true, hint: 'Negative for an increase' },
-    { key: 'previousYearInventoriesChange', label: 'Increase/Decrease In Inventories', signed: true, hint: 'Negative for an increase' },
-    { key: 'previousYearPayablesChange', label: 'Increase/Decrease In Accounts Payable', signed: true, hint: 'Negative for a decrease' },
-    { key: 'previousYearProvisionsChange', label: 'Increase/Decrease In Provisions', signed: true, hint: 'Negative for a decrease' },
-    { key: 'previousYearOtherLiabilitiesChange', label: 'Increase/Decrease In Other Liabilities', signed: true, hint: 'Negative for a decrease' },
+    { key: 'previousYearReceivablesChange', label: 'Increase/Decrease in Current Assets (receivables)', signed: true, hint: 'Negative for an increase' },
+    { key: 'previousYearInventoriesChange', label: 'Increase/Decrease in Stock', signed: true, hint: 'Negative for an increase' },
+    { key: 'previousYearPayablesChange', label: 'Increase/Decrease in Current Liabilities (payables)', signed: true, hint: 'Negative for a decrease' },
+    { key: 'previousYearProvisionsChange', label: 'Increase/Decrease in Provisions (part of current liabilities)', signed: true, hint: 'Negative for a decrease' },
+    { key: 'previousYearOtherLiabilitiesChange', label: 'Increase/Decrease in Other Liabilities (part of current liabilities)', signed: true, hint: 'Negative for a decrease' },
     { key: 'previousYearTaxPaid', label: 'Income Tax Paid', hint: 'Amount paid; shown in brackets' },
-    { key: 'previousYearSaleOfFixedAssets', label: 'Proceeds From Sale Of PPE' },
-    { key: 'previousYearInvestment', label: 'Investments/Financial Assets sold (bought)', signed: true, hint: signedHint },
-    { key: 'previousYearPurchaseOfFixedAssets', label: 'Acquisition Of PPE', hint: 'Amount paid; shown in brackets' },
+    { key: 'previousYearSaleOfFixedAssets', label: 'Sale of Fixed Assets' },
+    { key: 'previousYearInvestment', label: 'Increase/Decrease in Investments, Loans or Deposits', signed: true, hint: signedHint },
+    { key: 'previousYearPurchaseOfFixedAssets', label: 'Purchase of Fixed Assets', hint: 'Amount paid; shown in brackets' },
     {
       key: 'previousYearCapitalChange',
-      label: 'Proceeds From The Issue Of Equity (capital introduced)',
+      label: 'Contribution of Capital',
       signed: true,
       placeholder: formatNPR(data.capital.previousYearAdditional || 0),
       hint: 'Left empty, the previous year’s additional investment is used',
     },
-    { key: 'previousYearLoanChange', label: 'Proceeds/(Repayment) Of Non Current Borrowings', signed: true, hint: 'Negative for a repayment' },
-    { key: 'previousYearShortTermBorrowingsChange', label: 'Proceeds/(Repayment) Of Short Term Borrowings', signed: true, hint: 'Overdraft; negative for a repayment' },
+    { key: 'previousYearLoanChange', label: 'Increase/Decrease in Long Term Loan', signed: true, hint: 'Negative for a repayment' },
+    { key: 'previousYearShortTermBorrowingsChange', label: 'Increase/Decrease in Short Term Loan', signed: true, hint: 'Overdraft; negative for a repayment' },
     {
       key: 'previousYearOpeningCash',
       label: `Cash & Cash Equivalents at the start of F.Y. ${prevFY}`,
@@ -185,9 +185,10 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
 
   const d3SummaryRows: [string, (y: D3CashFlowYear) => number, boolean?][] = [
     ['Profit before tax', (y) => y.profitBeforeTax],
-    ['Cash generated from operation', (y) => y.cashGenerated, true],
-    ['Income tax paid and interest paid', (y) => y.incomeTaxPaid + y.interestPaid],
+    ['Cash flow before change in working capital', (y) => y.profitBeforeTax + y.depreciation + y.amortisation + y.inventoryProvisions + y.securitiesLosses + y.interestExpense + y.interestIncome + y.saleOfPpeLosses, true],
+    ['Change in working capital and interest paid', (y) => y.receivablesChange + y.payablesChange + y.provisionsChange + y.otherLiabilitiesChange + y.inventoriesChange + y.interestPaid],
     ['Net cash flow from operating activities', (y) => y.operating, true],
+    ['Tax paid (shown under investing)', (y) => y.incomeTaxPaid],
     ['Net cash flow from investing activities', (y) => y.investing, true],
     ['Net cash flow from financing activities', (y) => y.financing, true],
     ['Net increase/(decrease) in cash', (y) => y.netIncrease, true],

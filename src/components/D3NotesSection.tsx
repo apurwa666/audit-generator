@@ -19,8 +19,8 @@ interface D3NotesSectionProps {
 type Pair = { current: number; previous: number };
 
 /**
- * The D3 (NAS for Micro Entities) entry step: shows where every D3 statement line comes from,
- * takes the few balances only D3 has a line for, and sorts expenses into employee benefits / other.
+ * The NFRS (NFRS for Micro Entities) entry step: shows where every NFRS statement line comes from,
+ * takes the few balances only NFRS has a line for, and sorts expenses into Salary (3.18) / Administrative (3.17).
  */
 export const D3NotesSection: React.FC<D3NotesSectionProps> = ({ data, report, onD3Change, onAdminExpensesChange, onGoTo, fontSize }) => {
   const { labelSize, inputSize } = uiScale(fontSize);
@@ -32,31 +32,31 @@ export const D3NotesSection: React.FC<D3NotesSectionProps> = ({ data, report, on
   const set = (key: keyof D3Balances) => (v: number) => onD3Change({ ...d3, [key]: v });
 
   const balances: { note: string; label: string; current: keyof D3Balances; previous: keyof D3Balances; hint: string }[] = [
-    { note: '3.2', label: 'Investment Property', current: 'investmentProperty', previous: 'previousYearInvestmentProperty', hint: 'Land or buildings held to earn rent' },
-    { note: '', label: 'Other Receivables (non-current)', current: 'nonCurrentReceivables', previous: 'previousYearNonCurrentReceivables', hint: 'Due after more than 12 months' },
+    { note: '3.19', label: 'Investment Property', current: 'investmentProperty', previous: 'previousYearInvestmentProperty', hint: 'Land or buildings held to earn rent' },
+    { note: '3.19', label: 'Other Receivables (non-current)', current: 'nonCurrentReceivables', previous: 'previousYearNonCurrentReceivables', hint: 'Due after more than 12 months' },
     { note: '3.3', label: 'Investments (current)', current: 'currentInvestments', previous: 'previousYearCurrentInvestments', hint: 'Shares, fixed deposits held for under a year' },
-    { note: '3.10', label: 'Employee Benefit Liabilities (non-current)', current: 'employeeBenefitLiabilities', previous: 'previousYearEmployeeBenefitLiabilities', hint: 'Gratuity, accumulated leave' },
-    { note: '3.11', label: 'Provisions (non-current)', current: 'nonCurrentProvisions', previous: 'previousYearNonCurrentProvisions', hint: 'Settled after more than 12 months' },
-    { note: '3.15', label: 'Employee Benefits (current)', current: 'employeeBenefitsPayable', previous: 'previousYearEmployeeBenefitsPayable', hint: 'Salary, bonus or benefits payable' },
-    { note: '3.16', label: 'Provisions (current)', current: 'currentProvisions', previous: 'previousYearCurrentProvisions', hint: 'Settled within 12 months' },
+    { note: '3.20', label: 'Employee Benefit Liabilities (non-current)', current: 'employeeBenefitLiabilities', previous: 'previousYearEmployeeBenefitLiabilities', hint: 'Gratuity, accumulated leave' },
+    { note: '3.21', label: 'Provisions (non-current)', current: 'nonCurrentProvisions', previous: 'previousYearNonCurrentProvisions', hint: 'Settled after more than 12 months' },
+    { note: '3.22', label: 'Employee Benefits (current)', current: 'employeeBenefitsPayable', previous: 'previousYearEmployeeBenefitsPayable', hint: 'Salary, bonus or benefits payable' },
+    { note: '3.23', label: 'Provisions (current)', current: 'currentProvisions', previous: 'previousYearCurrentProvisions', hint: 'Settled within 12 months' },
   ];
 
   const sources: { label: string; note: string; value: Pair; tab: AuditTab }[] = [
-    { label: 'Property, Plant & Equipment', note: '3.1.1', value: f.ppe, tab: 'fixedAssets' },
-    { label: 'Intangible Assets (Block E assets)', note: '3.1.2', value: f.intangible, tab: 'fixedAssets' },
+    { label: 'Property, Plant & Equipment', note: '3.1', value: f.ppe, tab: 'fixedAssets' },
+    { label: 'Intangible Assets (Block E assets)', note: '3.2', value: f.intangible, tab: 'fixedAssets' },
     { label: 'Inventories', note: '3.4', value: f.inventories, tab: 'trading' },
     { label: 'Trade & Other Receivables', note: '3.5', value: f.receivables, tab: 'balanceSheet' },
     { label: 'Cash & Cash Equivalents', note: '3.6', value: f.cash, tab: 'balanceSheet' },
     { label: 'Share Capital', note: '3.7', value: f.shareCapital, tab: 'balanceSheet' },
     { label: 'Reserves', note: '3.8', value: f.reserves, tab: 'balanceSheet' },
     { label: 'Loans & Borrowings (non-current)', note: '3.9', value: f.nonCurrentLoans, tab: 'balanceSheet' },
-    { label: 'Trade & Other Payables', note: '3.12', value: f.tradeAndOtherPayables, tab: 'balanceSheet' },
-    { label: 'Loans & Borrowings (current: overdraft)', note: '3.13', value: f.shortTermLoans, tab: 'balanceSheet' },
-    { label: 'Income Tax Liabilities', note: '3.14', value: f.incomeTax, tab: 'tax' },
-    { label: 'Revenue From Operation', note: '3.17', value: f.revenue, tab: 'trading' },
-    { label: 'Interest Income / Other Income', note: '3.18–3.19', value: { current: f.interestIncome.current + f.otherIncome.current, previous: f.interestIncome.previous + f.otherIncome.previous }, tab: 'expenses' },
-    { label: 'Material Consumed', note: '3.4', value: f.materialConsumed, tab: 'trading' },
-    { label: 'Interest Expenses', note: '3.21', value: f.interestExpenses, tab: 'expenses' },
+    { label: 'Trade & Other Payables', note: '3.11', value: f.tradeAndOtherPayables, tab: 'balanceSheet' },
+    { label: 'Loans & Borrowings (current: overdraft)', note: '3.10', value: f.shortTermLoans, tab: 'balanceSheet' },
+    { label: 'Income Tax Liabilities', note: '3.12', value: f.incomeTax, tab: 'tax' },
+    { label: 'Sales (Direct Income)', note: '3.13', value: f.revenue, tab: 'trading' },
+    { label: 'Other Income (interest and other)', note: '3.14', value: { current: f.interestIncome.current + f.otherIncome.current, previous: f.interestIncome.previous + f.otherIncome.previous }, tab: 'expenses' },
+    { label: 'Direct Expenses (cost of goods sold)', note: '3.15', value: f.materialConsumed, tab: 'trading' },
+    { label: 'Interest Expenses', note: '3.16', value: f.interestExpenses, tab: 'expenses' },
   ];
 
   const setCategory = (id: string, category: 'employee' | 'other') =>
@@ -94,17 +94,17 @@ export const D3NotesSection: React.FC<D3NotesSectionProps> = ({ data, report, on
             <FileText size={22} aria-hidden="true" />
           </span>
           <div>
-            <h2 className="text-xl sm:text-2xl font-semibold text-[#17382d]">D3 Notes (NAS for Micro Entities)</h2>
+            <h2 className="text-xl sm:text-2xl font-semibold text-[#17382d]">NFRS Notes (NFRS for Micro Entities)</h2>
             <p className="mt-1 text-sm text-[#7b8982] max-w-2xl">
-              The D3 report uses the figures from the other steps, grouped by note number. Enter here only what D3 has its
-              own line for, and sort the expenses into employee benefits and other expenditure.
+              The NFRS report uses the figures from the other steps, grouped by note number. Enter here only what NFRS has its
+              own line for, and sort the expenses into Salary and Administrative Expenses.
             </p>
           </div>
         </div>
       </section>
 
       {card(
-        'D3-only balances',
+        'NFRS-only balances',
         `Current year F.Y. ${currentFY} and previous year F.Y. ${prevFY}. Leave empty if the business has none; empty lines are left out of the notes.`,
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
@@ -132,8 +132,8 @@ export const D3NotesSection: React.FC<D3NotesSectionProps> = ({ data, report, on
       )}
 
       {card(
-        'Expenses: 3.20 Employee Benefit Expenses or 3.22 Other Expenditure',
-        'The rows come from the P&L Expenses step. Salary, wages, allowances and bonus start as employee benefits; change any row here. Bank charges always go to Other Expenditure; interest on loan is its own note (3.21).',
+        'Expenses: 3.18 Salary or 3.17 Administrative Expenses',
+        'The rows come from the P&L Expenses step. Salary, wages, allowances and bonus start under Salary; change any row here. Bank charges always go to Administrative Expenses; interest on loan is its own note (3.16).',
         <>
           {data.adminExpenses.length === 0 ? (
             <p className="text-sm text-[#7b8982]">No expense rows yet. Add them on the P&L Expenses step.</p>
@@ -158,7 +158,7 @@ export const D3NotesSection: React.FC<D3NotesSectionProps> = ({ data, report, on
                             onClick={() => setCategory(e.id, c)}
                             className={`rounded-md px-3 py-1.5 font-medium ${on ? 'bg-[#287b60] text-white' : 'text-[#38534a] hover:bg-[#f2f6f3]'}`}
                           >
-                            {c === 'employee' ? '3.20 Employee benefit' : '3.22 Other'}
+                            {c === 'employee' ? '3.18 Salary' : '3.17 Administrative'}
                           </button>
                         );
                       })}
@@ -170,8 +170,8 @@ export const D3NotesSection: React.FC<D3NotesSectionProps> = ({ data, report, on
           )}
           <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
             {[
-              ['Employee Benefit Expenses (3.20)', f.employeeBenefitExpenses.current],
-              ['Other Expenditure (3.22), incl. bank charges', f.otherExpenditure.current],
+              ['Salary (3.18)', f.employeeBenefitExpenses.current],
+              ['Administrative Expenses (3.17), incl. bank charges', f.otherExpenditure.current],
             ].map(([label, value]) => (
               <div key={label as string} className="flex items-center justify-between rounded-lg bg-[#f4f7f5] px-4 py-2.5 text-sm font-semibold text-[#29483b]">
                 <span>{label}</span>
@@ -183,8 +183,8 @@ export const D3NotesSection: React.FC<D3NotesSectionProps> = ({ data, report, on
       )}
 
       {card(
-        'Where the other D3 lines come from',
-        'These are entered on the other steps; the D3 report only regroups them.',
+        'Where the other NFRS lines come from',
+        'These are entered on the other steps; the NFRS report only regroups them.',
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <thead>

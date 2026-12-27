@@ -251,8 +251,8 @@ export function runAuditChecks(data: AuditData, report: CalculatedReport): Audit
           )}. Check tax paid and the other figures on the Cash Flow tab.`,
       tab: 'cashFlow',
     });
-  // The D3 format prints its own cash flow layout, so check that one.
-  const shown = data.auditTemplateType === 'D3' ? d3CashFlow(data, report, getD3Figures(data, report)) : report.cashFlow;
+  // The NFRS format prints its own cash flow layout, so check that one.
+  const shown = data.auditTemplateType === 'NFRS' ? d3CashFlow(data, report, getD3Figures(data, report)) : report.cashFlow;
   if (report.isBalancedCurrent) cashFlowCheck('cash-flow-current', 'this year', shown.current);
   const cf = data.cashFlowInputs ?? {};
   const hasPreviousCashFlow = (Object.keys(cf) as (keyof typeof cf)[]).some((k) => k.startsWith('previousYear') && (cf[k] || 0) !== 0);

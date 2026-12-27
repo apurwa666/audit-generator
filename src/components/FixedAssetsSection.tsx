@@ -181,7 +181,7 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="fa-grid w-full text-left border-collapse min-w-[1650px]">
+          <table className="fa-grid w-full text-left border-collapse min-w-[1800px]">
             <thead>
               <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-xs font-bold">
                 <th className="py-3 px-3 w-10 text-center">S.N.</th>
@@ -199,6 +199,9 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
                 <th className="py-3 px-3 text-center w-16">Rate %</th>
                 <th className="py-3 px-3 text-right w-36" title="Depreciation charged last year; goes to last year's P&L and Schedule 3">
                   Prev. Yr Depreciation (गत वर्षको ह्रासकट्टी)
+                </th>
+                <th className="py-3 px-3 text-right w-36" title="Accumulated depreciation to the end of last year; shown in the NFRS Note 3.1 'Up to last year' column. Carried forward automatically each year.">
+                  Dep. Up to Last Year (गत वर्षसम्मको कुल ह्रासकट्टी)
                 </th>
                 <th className="py-3 px-3 text-right w-36 bg-amber-50">Depreciation (ह्रासकट्टी)</th>
                 <th className="py-3 px-3 text-right w-36 bg-emerald-50">Net Block (अन्तिम बाँकी)</th>
@@ -306,6 +309,17 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
                       />
                     </td>
 
+                    {/* Accumulated depreciation to last year (typed; NFRS Note 3.1 only) */}
+                    <td className="py-1.5 px-2 text-right">
+                      <NumberInput
+                        value={asset.depreciationUpToLastYear}
+                        onValueChange={(v) => updateAsset(asset.id, 'depreciationUpToLastYear', v)}
+                        placeholder="0.00"
+                        aria-label={`Depreciation up to last year, ${asset.name || 'asset'}`}
+                        className={`w-full text-right bg-slate-50 border border-slate-300 focus:bg-white focus:border-emerald-500 rounded font-mono text-slate-800 ${inputSize}`}
+                      />
+                    </td>
+
                     {/* Depreciation Amount (AUTO) */}
                     <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-900 bg-amber-50/70">
                       रु. {formatNPR(deprAmount)}
@@ -362,6 +376,9 @@ export const FixedAssetsSection: React.FC<FixedAssetsSectionProps> = ({
                 <td className="py-3 px-3 text-center">-</td>
                 <td className="py-3 px-3 text-right font-mono text-slate-800">
                   रु. {formatNPR(report.totalDepreciationPrevious)}
+                </td>
+                <td className="py-3 px-3 text-right font-mono text-slate-800">
+                  रु. {formatNPR(assets.reduce((s, a) => s + (a.depreciationUpToLastYear || 0), 0))}
                 </td>
                 <td className="py-3 px-3 text-right font-mono text-amber-900 bg-amber-100/70 font-bold text-base">
                   रु. {formatNPR(report.totalDepreciationCurrent)}

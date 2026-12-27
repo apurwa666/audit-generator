@@ -339,14 +339,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         </div>
 
-        {/* Section 2: Audit Template Architecture (D2 vs D3) */}
+        {/* Section 2: Audit Template Architecture (D2 vs NFRS) */}
         <div className="bg-slate-800/90 border border-slate-700 rounded-2xl p-6 shadow-md">
           <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
             <FileSpreadsheet className="w-5 h-5 text-amber-400" />
-            <span>नेपाल अडिट ढाँचा विवरण (Audit Report Template Architecture: D2 vs D3)</span>
+            <span>नेपाल अडिट ढाँचा विवरण (Audit Report Template Architecture: D2 vs NFRS)</span>
           </h2>
           <p className="text-xs text-slate-400 mb-6">
-            प्रयोगकर्ताको आवश्यकता अनुसार दुई फरक ढाँचा (D2 र D3) मा अडिट रिपोर्ट तयार गरिन्छ
+            प्रयोगकर्ताको आवश्यकता अनुसार दुई फरक ढाँचा (D2 र NFRS) मा अडिट रिपोर्ट तयार गरिन्छ
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -374,10 +374,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             <div className="p-5 rounded-xl bg-slate-950/70 border border-amber-500/40">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
-                  ढाँचा D3 (Format D3)
+                  ढाँचा NFRS (Format NFRS)
                 </span>
                 <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-950 text-amber-300 border border-amber-700">
-                  NAS for MEs Standard
+                  NFRS for MEs Standard
                 </span>
               </div>
               <h3 className="font-bold text-base text-white">निर्माण सामग्री / सप्लायर्स फर्म (Contracting & Suppliers)</h3>
@@ -385,7 +385,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 उदाहरण: मे. उदाहरण निर्माण सप्लायर्स (Example Construction Suppliers)
               </p>
               <ul className="mt-3 space-y-1.5 text-xs text-slate-300">
-                <li>• Note 3: NAS for MEs (साना संस्थाको लागि लेखामान) Disclosures</li>
+                <li>• Notes 3.1–3.18: NFRS for MEs disclosures (statement of financial position, income statement, cash flow, changes in equity)</li>
                 <li>• Extended Current Liabilities (Bank Overdraft, Audit Fee TDS, Transportation TDS)</li>
                 <li>• Comprehensive Reserve & Surplus account (Schedule 2)</li>
                 <li>• Section 14 Disallowed Interest Note for Tax assessment</li>

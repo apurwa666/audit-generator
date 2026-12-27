@@ -16,10 +16,10 @@ export const AuditorReportPages: React.FC<ReportPageProps> = ({ data, report, cu
               {data.auditor.firmName || '[Audit Firm Name]'}
             </h1>
             <p className="text-xs text-slate-700 font-sans mt-0.5">
-              ICAN Regd. No. {data.auditor.icanRegdNo || 'RA5613'} • COP No: {data.auditor.copNo || '858 "C"'}
+              ICAN Regd. No. {data.auditor.icanRegdNo || '—'} • COP No: {data.auditor.copNo || '—'}
             </p>
             <p className="text-xs text-slate-700 font-sans">
-              PAN No. {data.auditor.panNo || '300732063'} • {data.auditor.membershipClass || 'Registered Auditor'}
+              PAN No. {data.auditor.panNo || '—'} • {data.auditor.membershipClass || 'Registered Auditor'}
             </p>
             <p className="text-xs text-slate-600 font-sans">{data.auditor.address || 'Kathmandu, Nepal'}</p>
           </div>
@@ -53,7 +53,7 @@ export const AuditorReportPages: React.FC<ReportPageProps> = ({ data, report, cu
             </p>
             <p className="mt-2 font-medium bg-slate-50 p-2.5 rounded border border-slate-200">
               {data.auditorReportOptions.customOpinionText ||
-                (currentFormat === 'D3'
+                (currentFormat === 'NFRS'
                   ? `In our opinion, the accompanying financial statements present fairly, in all material respects, the financial position of ${data.client.entityName} as at ${asAtDate}, and of its financial performance and its cash flows for the year then ended in accordance with Nepal Accounting Standard for Micro Entities (NAS for MEs).`
                   : `In our opinion, the accompanying financial statements give a true and fair view of the financial position of ${data.client.entityName} as at ${asAtDate}, and of its financial performance and its cash flows for the year then ended in accordance with Nepal Accounting Standards (NAS).`)}
             </p>
@@ -69,7 +69,7 @@ export const AuditorReportPages: React.FC<ReportPageProps> = ({ data, report, cu
           </div>
 
           {/* Emphasis of Matter (Crucial for D3 Audits - Section 14 Interest limitation) */}
-          {currentFormat === 'D3' && (
+          {currentFormat === 'NFRS' && (
             <div className="p-3 bg-amber-50/70 border border-amber-300 rounded-lg">
               <h3 className="font-bold font-sans text-amber-950 text-sm mb-1 uppercase tracking-wide">
                 Emphasis of Matter (ब्याज तथा दफा १४ सम्बन्धी विशेष ध्यानाकर्षण)
@@ -154,7 +154,7 @@ export const AuditorReportPages: React.FC<ReportPageProps> = ({ data, report, cu
             <strong>Place (स्थान):</strong> {data.auditor.reportPlace || 'Kathmandu, Nepal'}
           </p>
           <div className="mt-3 p-2 bg-slate-100 rounded border border-slate-300 font-mono text-xs font-bold text-slate-900">
-            UDIN Number: {data.auditor.udinNumber || '260424RA05613ePvas'}
+            UDIN Number: {data.auditor.udinNumber || '—'}
           </div>
         </div>
 

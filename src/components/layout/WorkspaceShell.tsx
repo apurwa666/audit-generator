@@ -272,7 +272,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
         <footer className="border-t border-[#e4e9e3] px-4 py-5 text-xs text-[#89958e] sm:px-8 no-print">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">
-            <span>नेपाल अडिट प्रतिवेदन प्रणाली · ICAN र NAS / NAS for MEs अनुरुप</span>
+            <span>नेपाल अडिट प्रतिवेदन प्रणाली · ICAN र NAS / NFRS for MEs अनुरुप</span>
             <span>आयकर ऐन, २०५८ · मूल्य अभिवृद्धि कर ऐन, २०५२</span>
           </div>
         </footer>

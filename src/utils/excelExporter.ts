@@ -479,7 +479,7 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
   const wsDaybook = XLSX.utils.aoa_to_sheet(daybookRows);
   XLSX.utils.book_append_sheet(wb, wsDaybook, 'Daily Daybook (दैनिक खाता)');
 
-  if (data.auditTemplateType === 'D3') addD3Sheets(wb, data, report, periodEnd);
+  if (data.auditTemplateType === 'NFRS') addD3Sheets(wb, data, report, periodEnd);
 
   // Generate file name
   const cleanName = (data.client.entityName || 'Audit_Report').replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -528,7 +528,7 @@ function cashFlowRows(report: CalculatedReport): (string | number)[][] {
 }
 
 /**
- * D3 format: the NAS for MEs statements and notes take the place of the D2 statements. The fixed asset,
+ * NFRS format: the NFRS for MEs statements and notes take the place of the D2 statements. The fixed asset,
  * tax, VAT and daybook sheets stay.
  */
 function addD3Sheets(wb: XLSX.WorkBook, data: AuditData, report: CalculatedReport, periodEnd: string) {
@@ -560,31 +560,37 @@ function addD3Sheets(wb: XLSX.WorkBook, data: AuditData, report: CalculatedRepor
     return ws;
   };
 
-  const equity = d3EquityRows(data, report, f, `1st Shrawan ${data.client.currentFiscalYear?.split('/')[0] ?? ''}`, periodEnd);
+  const equityTable = (caption: string, rows: ReturnType<typeof d3EquityRows>) => [
+    [caption],
+    ['Particulars', 'Share Capital', 'Share Premium', 'Revaluation Reserves', 'Retained Earnings', 'Other Reserves', 'Total'],
+    ...rows.map((r) => [r.label, r.shareCapital, r.sharePremium, r.revaluationReserves, r.retainedEarnings, r.otherReserves, r.total]),
+    [''],
+  ];
   const noteRows: (string | number)[][] = [];
+  // Note 3.1 / 3.2 (the asset schedules) are on the fixed asset sheet.
   d3Notes(data, report, f).forEach((note) => {
-    noteRows.push([`${note.id} ${note.title}`], ...body(note.rows, false), ['']);
+    noteRows.push([`Note ${note.id}: ${note.title}`], ...body(note.rows, false), ['']);
   });
 
   const d3Sheets: [string, XLSX.WorkSheet][] = [
-    ['D3 Financial Position', sheet([...header('STATEMENT OF FINANCIAL POSITION', true), ...body(d3FinancialPositionRows(f))], [48, 8, 20, 20])],
-    ['D3 Income & Expenditure', sheet([...header('STATEMENT OF INCOME & EXPENDITURE'), ...body(d3IncomeRows(f, report))], [48, 8, 20, 20])],
+    ['NFRS Financial Position', sheet([...header('STATEMENT OF FINANCIAL POSITION', true), ...body(d3FinancialPositionRows(f))], [48, 10, 20, 20])],
+    ['NFRS Income Statement', sheet([...header('INCOME STATEMENT'), ...body(d3IncomeRows(f, report))], [48, 10, 20, 20])],
+    ['NFRS Cash Flow', sheet([...header('STATEMENT OF CASH FLOW'), ...body(d3CashFlowRows(d3CashFlow(data, report, f)), false)], [56, 20, 20])],
     [
-      'D3 Changes in Equity',
+      'NFRS Changes in Equity',
       sheet(
         [
           ...header('STATEMENT OF CHANGES IN EQUITY'),
-          ['Particulars', 'Share Capital', 'Share Premium', 'Retained Earnings', 'Other Reserves', 'Total'],
-          ...equity.map((r) => [r.label, r.shareCapital, r.sharePremium, r.retainedEarnings, r.otherReserves, r.total]),
+          ...equityTable(`F.Y. ${data.client.currentFiscalYear}`, d3EquityRows(data, report, f, 'current')),
+          ...equityTable(`F.Y. ${data.client.previousFiscalYear}`, d3EquityRows(data, report, f, 'previous')),
         ],
-        [44, 16, 14, 18, 14, 18]
+        [44, 16, 14, 16, 18, 14, 18]
       ),
     ],
-    ['D3 Cash Flow', sheet([...header('STATEMENT OF CASH FLOWS'), ...body(d3CashFlowRows(d3CashFlow(data, report, f)), false)], [56, 20, 20])],
-    ['D3 Notes', sheet([...header('NOTES TO THE FINANCIAL STATEMENTS'), ...noteRows], [48, 20, 20])],
+    ['NFRS Notes', sheet([...header('NOTES TO THE FINANCIAL STATEMENTS'), ...noteRows], [48, 20, 20])],
   ];
 
-  // Drop the D2 statements and put the D3 ones first.
+  // Drop the D2 statements and put the NFRS ones first.
   const replaced = ['Balance Sheet', 'Trading Account', 'Profit & Loss', 'Cash Flow', 'Equity', 'Schedules'];
   wb.SheetNames.filter((name) => replaced.some((r) => name.startsWith(r))).forEach((name) => {
     delete wb.Sheets[name];

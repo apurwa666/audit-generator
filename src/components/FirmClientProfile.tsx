@@ -80,8 +80,8 @@ interface FirmClientProfileProps {
   onAuditorChange: (auditor: AuditorProfile) => void;
   onClientChange: (client: ClientProfile) => void;
   fontSize: 'normal' | 'large' | 'xlarge';
-  auditTemplateType?: 'D2' | 'D3';
-  onTemplateTypeChange?: (type: 'D2' | 'D3') => void;
+  auditTemplateType?: 'D2' | 'NFRS';
+  onTemplateTypeChange?: (type: 'D2' | 'NFRS') => void;
 }
 
 export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
@@ -115,23 +115,23 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
   const { labelSize, inputSize } = uiScale(fontSize);
 
 
-  const selectFormat = (format: 'D2' | 'D3') => {
+  const selectFormat = (format: 'D2' | 'NFRS') => {
     if (onTemplateTypeChange) {
       onTemplateTypeChange(format);
     }
     if (format === 'D2') {
       updateClient('accountingStandard', 'Nepal Accounting Standards (NAS)');
     } else {
-      updateClient('accountingStandard', 'NAS for MEs (साना संस्थाको लागि नेपाल लेखामान)');
+      updateClient('accountingStandard', 'NFRS for MEs (Nepal Financial Reporting Standard for Micro Entities)');
     }
   };
 
-  const isD3 = auditTemplateType === 'D3';
+  const isD3 = auditTemplateType === 'NFRS';
   const isAuditorVisible = isD3 || showAuditorInD2;
 
   return (
     <div className="space-y-8 sm:space-y-10">
-      {/* Format Selection Card (Just D2 and D3 buttons, not fused with company type) */}
+      {/* Format Selection Card (D2 and NFRS buttons, not fused with company type) */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8">
         <div className="flex items-center justify-between pb-4 border-b border-slate-200 flex-wrap gap-2">
           <div className="flex items-center gap-3.5">
@@ -140,10 +140,10 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
             </div>
             <div>
               <h2 className="text-xl font-bold text-slate-900">
-                ढाँचा चयन गर्नुहोस् (Select Format: D2 / D3)
+                ढाँचा चयन गर्नुहोस् (Select Format: D2 / NFRS)
               </h2>
               <p className="text-sm text-slate-500 mt-0.5">
-                प्रतिवेदनको लागि ढाँचा D2 वा D3 छान्नुहोस्
+                प्रतिवेदनको लागि ढाँचा D2 वा NFRS छान्नुहोस्
               </p>
             </div>
           </div>
@@ -152,7 +152,7 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
           </span>
         </div>
 
-        {/* Just D2 and D3 Selection Buttons */}
+        {/* D2 and NFRS Selection Buttons */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mt-6">
           {/* Button D2 */}
           <button
@@ -195,41 +195,41 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
             )}
           </button>
 
-          {/* Button D3 */}
+          {/* Button NFRS */}
           <button
             type="button"
-            onClick={() => selectFormat('D3')}
+            onClick={() => selectFormat('NFRS')}
             className={`p-5 rounded-2xl border-2 cursor-pointer transition text-left relative flex items-center justify-between ${
-              auditTemplateType === 'D3'
+              auditTemplateType === 'NFRS'
                 ? 'border-amber-600 bg-amber-50/70 shadow-sm ring-2 ring-amber-500/20'
                 : 'border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/50'
             }`}
           >
             <div className="flex items-center gap-4">
               <div
-                className={`w-13 h-13 rounded-xl flex items-center justify-center font-black text-2xl ${
-                  auditTemplateType === 'D3'
+                className={`w-13 h-13 rounded-xl flex items-center justify-center font-black text-base ${
+                  auditTemplateType === 'NFRS'
                     ? 'bg-amber-600 text-white shadow-xs'
                     : 'bg-slate-100 text-slate-700 border border-slate-300'
                 }`}
               >
-                D3
+                NFRS
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-extrabold text-lg sm:text-xl text-slate-900">
-                    ढाँचा D3 (Format D3)
+                    ढाँचा NFRS (Format NFRS)
                   </h3>
                   <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-semibold border border-amber-300">
                     लेखापरीक्षक अनिवार्य (Mandatory)
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                  आन्तरिक राजस्व विभाग ढाँचा D-3 (Format D3)
+                  NFRS for Micro Entities (NFRS for MEs) · नयाँ अनिवार्य ढाँचा
                 </p>
               </div>
             </div>
-            {auditTemplateType === 'D3' && (
+            {auditTemplateType === 'NFRS' && (
               <div className="w-7 h-7 rounded-full bg-amber-600 text-white flex items-center justify-center shrink-0 ml-3 shadow-xs">
                 <Check className="w-4 h-4 stroke-[3]" />
               </div>
@@ -271,7 +271,7 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
         </div>
       )}
 
-      {/* Auditor Firm Section (Mandatory in D3, Optional toggle in D2) */}
+      {/* Auditor Firm Section (Mandatory in NFRS, Optional toggle in D2) */}
       {isAuditorVisible && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8">
           <div className="flex items-center justify-between pb-5 mb-6 border-b border-slate-200 flex-wrap gap-3">
@@ -286,7 +286,7 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
                   </h2>
                   {isD3 ? (
                     <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold border border-amber-300">
-                      ढाँचा D3 मा अनिवार्य (Mandatory)
+                      ढाँचा NFRS मा अनिवार्य (Mandatory)
                     </span>
                   ) : (
                     <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold border border-emerald-300">
@@ -296,7 +296,7 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
                 </div>
                 <p className="text-sm text-slate-500 mt-0.5">
                   {isD3
-                    ? 'ढाँचा D3 प्रतिवेदनको लागि लेखापरीक्षकको विवरण अनिवार्य छ'
+                    ? 'ढाँचा NFRS प्रतिवेदनको लागि लेखापरीक्षकको विवरण अनिवार्य छ'
                     : 'ढाँचा D2 मा यो विवरण ऐच्छिक छ। आवश्यक नभए लुकाउन सकिन्छ।'}
                 </p>
               </div>
@@ -701,8 +701,11 @@ export const FirmClientProfile: React.FC<FirmClientProfileProps> = ({
               <option value="Nepal Accounting Standards (NAS)">
                 Nepal Accounting Standards (NAS) - नेपाल लेखामान (ढाँचा D2 को लागि उपयुक्त)
               </option>
+              <option value="NFRS for MEs (Nepal Financial Reporting Standard for Micro Entities)">
+                Nepal Financial Reporting Standard for Micro Entities (NFRS for MEs) - ढाँचा NFRS को लागि उपयुक्त
+              </option>
               <option value="NAS for MEs (साना संस्थाको लागि नेपाल लेखामान)">
-                Nepal Accounting Standard for Micro Entities (NAS for MEs) - साना संस्थाको लागि लेखामान (ढाँचा D3 को लागि उपयुक्त)
+                Nepal Accounting Standard for Micro Entities (NAS for MEs) - साना संस्थाको लागि लेखामान
               </option>
               <option value="NFRS for SMEs">
                 Nepal Financial Reporting Standards for SMEs (NFRS for SMEs)

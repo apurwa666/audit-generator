@@ -23,16 +23,16 @@ describe('VAT at 13%', () => {
     expect(getSalesVat(month)).toBe(6_500);
   });
 
-  it('runs the payable column: previous balance + purchase VAT − sales VAT', () => {
+  it('runs the payable column: previous balance + sales VAT − purchase VAT', () => {
     const records = withVatMonths(makeBalancedAudit(), 100_000, 40_000).vatReconciliation.slice(0, 3);
-    // Each month: 5,200 − 13,000 = −7,800, starting from a confirmed credit of 10,000.
-    expect(calculateVatRunningPayable(records, 10_000)).toEqual([2_200, -5_600, -13_400]);
+    // Each month: 13,000 − 5,200 = 7,800, starting from an opening of 10,000.
+    expect(calculateVatRunningPayable(records, 10_000)).toEqual([17_800, 25_600, 33_400]);
   });
 
   it('includes Thap Ghat adjustments', () => {
     const [month] = makeBalancedAudit().vatReconciliation;
     const records = [{ ...month, taxableSales: 10_000, thapGhatSalesVat: 200, taxablePurchase: 0, thapGhatPurchaseVat: 50 }];
-    expect(calculateVatRunningPayable(records)).toEqual([-1_450]);
+    expect(calculateVatRunningPayable(records)).toEqual([1_450]); // (1,300 + 200) − (0 + 50)
   });
 
   it('carries the previous Ashadh balance only once confirmed', () => {

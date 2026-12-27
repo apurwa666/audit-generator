@@ -82,7 +82,7 @@ export const getPurchaseVat = (m: VatMonthRecord) => vatOn(m.taxablePurchase);
 
 /**
  * Payable column of the VAT reconciliation, month by month:
- *   payable = previous month's payable (with its sign) + (purchase VAT − sales VAT)
+ *   payable = previous month's payable (with its sign) + (sales VAT − purchase VAT)
  * Purchase VAT includes Thap Ghat purchase VAT; sales VAT includes Thap Ghat sales VAT.
  * The first month (Shrawan) starts from the previous fiscal year's Ashadh closing balance
  * (`opening`), which only counts once the user has confirmed it — see getConfirmedVatOpening.
@@ -110,6 +110,34 @@ export function getSuggestedVatOpening(data: AuditData): number {
 /** Opening balance that actually feeds Shrawan: only a confirmed figure is carried forward. */
 export function getConfirmedVatOpening(data: AuditData): number {
   return data.vatOpeningBalance?.status === 'confirmed' ? data.vatOpeningBalance.amount || 0 : 0;
+}
+
+/** One band of the natural-person tax slab, with the income falling in it and the tax on it. */
+export interface TaxSlabBand {
+  from: number;
+  /** null for the top band. */
+  to: number | null;
+  rate: number;
+  income: number;
+  tax: number;
+}
+
+/**
+ * Income Tax Act 2058, Schedule 1, natural person (proprietorship) with business income:
+ * individual 5L / 7L / 10L / 20L / 50L, couple 6L / 8L / 11L / 20L / 50L; rates 0 (the 1% social
+ * security tax does not apply to business income), 10%, 20%, 30%, 36%, 39%.
+ */
+export function taxSlabBands(taxableIncome: number, maritalStatus: 'individual' | 'couple' | string | undefined): TaxSlabBand[] {
+  const couple = maritalStatus === 'couple';
+  const limits = couple ? [600000, 800000, 1100000, 2000000, 5000000] : [500000, 700000, 1000000, 2000000, 5000000];
+  const rates = [0, 0.1, 0.2, 0.3, 0.36, 0.39];
+  const income = Math.max(0, taxableIncome || 0);
+  return rates.map((rate, i) => {
+    const from = i === 0 ? 0 : limits[i - 1];
+    const to = i < limits.length ? limits[i] : null;
+    const inBand = Math.max(0, Math.min(income, to ?? Infinity) - from);
+    return { from, to, rate, income: inBand, tax: inBand * rate };
+  });
 }
 
 export function calculateAuditReport(data: AuditData): CalculatedReport {
@@ -245,67 +273,7 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   } else if (data.taxSettings.taxRateType === 'corporate_20') {
     calculatedTaxLiabilityCurrent = taxableBusinessIncome > 0 ? taxableBusinessIncome * 0.20 : 0;
   } else {
-    // Standard Nepal Income Tax Slabs for Proprietorship / Natural Person (As reflected in sample D3):
-    // Couple slab: 0 to 600,000: 0%
-    // 600,000 to 800,000: 10% (Rs. 20,000)
-    // 800,000 to 1,100,000: 20% (Rs. 60,000)
-    // 1,100,000 to 2,000,000: 30% (Rs. 270,000)
-    // 2,000,000 to 5,000,000: 36%
-    // Above 5,000,000: 39%
-    const isCouple = data.taxSettings.maritalStatus === 'couple';
-    const firstThreshold = isCouple ? 600000 : 500000;
-    const secondThreshold = isCouple ? 800000 : 700000;
-    const thirdThreshold = isCouple ? 1100000 : 1000000;
-    const fourthThreshold = 2000000;
-    const fifthThreshold = 5000000;
-
-    let income = taxableBusinessIncome;
-    let tax = 0;
-
-    if (income > 0) {
-      if (income <= firstThreshold) {
-        tax = 0; // Sole proprietorship business income exemption under basic slab
-      } else {
-        // First tier is 0
-        income -= firstThreshold;
-
-        // Second tier (e.g. 200k @ 10%)
-        const tier2Range = secondThreshold - firstThreshold;
-        const tier2Taxable = Math.min(income, tier2Range);
-        tax += tier2Taxable * 0.10;
-        income -= tier2Taxable;
-
-        if (income > 0) {
-          // Third tier (e.g. 300k @ 20%)
-          const tier3Range = thirdThreshold - secondThreshold;
-          const tier3Taxable = Math.min(income, tier3Range);
-          tax += tier3Taxable * 0.20;
-          income -= tier3Taxable;
-        }
-
-        if (income > 0) {
-          // Fourth tier (up to 2M @ 30%)
-          const tier4Range = fourthThreshold - thirdThreshold;
-          const tier4Taxable = Math.min(income, tier4Range);
-          tax += tier4Taxable * 0.30;
-          income -= tier4Taxable;
-        }
-
-        if (income > 0) {
-          // Fifth tier (2M to 5M @ 36%)
-          const tier5Range = fifthThreshold - fourthThreshold;
-          const tier5Taxable = Math.min(income, tier5Range);
-          tax += tier5Taxable * 0.36;
-          income -= tier5Taxable;
-        }
-
-        if (income > 0) {
-          // Above 5M @ 39%
-          tax += income * 0.39;
-        }
-      }
-    }
-    calculatedTaxLiabilityCurrent = tax;
+    calculatedTaxLiabilityCurrent = taxSlabBands(taxableBusinessIncome, data.taxSettings.maritalStatus).reduce((t, band) => t + band.tax, 0);
   }
 
   const advanceTaxPaidCurrent = data.currentAssets.advanceIncomeTax || 0;
@@ -339,7 +307,7 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const totalEquityCurrent = totalProprietorFundCurrent + closingReservesAndSurplusCurrent;
   const totalEquityPrevious = totalProprietorFundPrevious + closingReservesAndSurplusPrevious;
 
-  // Balances only the D3 statements have their own lines for (0 unless entered).
+  // Balances only the NFRS statements have their own lines for (0 unless entered).
   const d3 = data.d3 ?? {};
 
   // 9. Current Assets (Schedule 4, 5, etc.)
@@ -435,7 +403,7 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
     (d3.previousYearNonCurrentProvisions || 0);
 
   // 12. Balance Sheet Totals & Verification
-  // In Nepal Format (D2 & D3):
+  // In Nepal Format (D2 & NFRS):
   // Capital & Liabilities = Total Equity + Non-Current Liabilities + (Current Liabilities if gross format)
   // or Net Assets Presentation: Total Capital & Liabilities = Total Equity + Non-Current Liabilities
   // Total Assets = Net Block + Net Current Assets
@@ -717,8 +685,8 @@ export function checkAuditDataCompleteness(data: AuditData): {
     missing.push('चालु आर्थिक वर्ष (Current Fiscal Year)');
   }
 
-  // Auditor information is mandatory ONLY for D3 reports; in D2 reports, auditor info is optional
-  const isD3 = (data.auditTemplateType || 'D2') === 'D3';
+  // Auditor information is mandatory ONLY for NFRS reports; in D2 reports, auditor info is optional
+  const isD3 = (data.auditTemplateType || 'D2') === 'NFRS';
   if (isD3) {
     if (!data.auditor.firmName?.trim()) {
       missing.push('लेखापरीक्षक फर्मको नाम (Auditor Firm Name)');

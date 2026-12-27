@@ -58,7 +58,7 @@ export const CoverPage: React.FC<ReportPageProps> = ({ data, currentFormat, curr
         </div>
 
         {/* Bottom Auditor Seal Box or Management / Proprietor Submission Box (if D2 without auditor) */}
-        {data.auditor.firmName || currentFormat === 'D3' ? (
+        {data.auditor.firmName || currentFormat === 'NFRS' ? (
           <div className="mt-8 pt-6 border-t-2 border-slate-900 flex flex-wrap justify-between items-end gap-4">
             <div>
               <p className="text-xs font-bold uppercase text-slate-600 tracking-wider">AUDITOR (लेखापरीक्षक):</p>
@@ -73,7 +73,7 @@ export const CoverPage: React.FC<ReportPageProps> = ({ data, currentFormat, curr
 
             <div className="border-2 border-slate-800 rounded-full w-28 h-28 flex flex-col items-center justify-center text-center p-1 text-[9px] font-sans font-bold text-slate-800 rotate-[-5deg]">
               <div className="text-[7px] uppercase tracking-tighter">ICAN REGISTERED</div>
-              <div className="text-[11px] font-extrabold my-0.5">{data.auditor.icanRegdNo || 'RA5613'}</div>
+              <div className="text-[11px] font-extrabold my-0.5">{data.auditor.icanRegdNo || '—'}</div>
               <div className="text-[7px] uppercase tracking-tighter">AUDITOR</div>
               <div className="text-[6px] text-slate-500 mt-0.5">NEPAL</div>
             </div>

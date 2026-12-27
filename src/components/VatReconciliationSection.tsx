@@ -92,7 +92,7 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
   const totalThapGhatPurchaseVat =
     report.totalThapGhatPurchaseVatRec ?? records.reduce((s, m) => s + (m.thapGhatPurchaseVat || 0), 0);
 
-  // Running balance: previous month's payable + (purchase VAT − sales VAT).
+  // Running balance: previous month's payable + (sales VAT − purchase VAT).
   const runningPayable = calculateVatRunningPayable(records, confirmedOpening);
   const closingPayable = runningPayable.length ? runningPayable[runningPayable.length - 1] : confirmedOpening;
   const totalPaid = records.reduce((s, m) => s + (m.vatPaidToBank || 0), 0);
@@ -250,7 +250,7 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
                     // Changing the figure needs a fresh confirmation.
                     onValueChange={(v) => onOpeningChange({ amount: v, status: 'pending' })}
                     placeholder="0.00"
-                    title="धनात्मक = क्रेडिट (credit carried forward), ऋणात्मक = तिर्नुपर्ने (payable)"
+                    title="धनात्मक = तिर्नुपर्ने (payable), ऋणात्मक = क्रेडिट (credit carried forward)"
                     className={`w-full text-right bg-white border border-slate-200 rounded focus:border-amber-500 text-slate-900 font-bold ${inputSize}`}
                   />
                 </td>
@@ -370,14 +370,14 @@ export const VatReconciliationSection: React.FC<VatReconciliationSectionProps> =
                       />
                     </td>
 
-                    {/* Payable (calculated): previous month's payable + (purchase VAT − sales VAT) */}
+                    {/* Payable (calculated): previous month's payable + (sales VAT − purchase VAT) */}
                     <td
                       className={`py-1 px-2.5 text-right border-r border-slate-200 bg-amber-50/40 font-bold ${
                         payable < 0 ? 'text-amber-800' : 'text-slate-900'
                       }`}
                       title={`${formatAccountingNPR(previousPayable)} (previous month) + ${formatNPR(
-                        getPurchaseVat(m) + (m.thapGhatPurchaseVat || 0)
-                      )} (purchase VAT) − ${formatNPR(getSalesVat(m) + (m.thapGhatSalesVat || 0))} (sales VAT)`}
+                        getSalesVat(m) + (m.thapGhatSalesVat || 0)
+                      )} (sales VAT) − ${formatNPR(getPurchaseVat(m) + (m.thapGhatPurchaseVat || 0))} (purchase VAT)`}
                     >
                       {formatAccountingNPR(payable)}
                     </td>

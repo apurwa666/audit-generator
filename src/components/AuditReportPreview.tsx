@@ -19,15 +19,17 @@ import { TaxComputationPage } from './report/TaxComputationPage';
 import { NotesPage } from './report/NotesPage';
 import { VatReconciliationPage } from './report/VatReconciliationPage';
 import { DaybookAnnex } from './report/DaybookAnnex';
+import { NfrsAuditorReportPages } from './report/NfrsAuditorReportPages';
+import { NfrsTaxComputationPage } from './report/NfrsTaxComputationPage';
 import {
   buildD3Props,
   D3CashFlowPage,
-  D3DisclosuresPage,
   D3EquityPage,
   D3FinancialPositionPage,
   D3IncomePage,
   D3NoteTablesPage,
   D3PolicyNotesPage,
+  D3PolicyNotesPage2,
   D3PpeSchedulePage,
 } from './report/D3Pages';
 
@@ -58,7 +60,7 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
   const isDataComplete = completeness.isComplete;
   const ctx = useMemo(() => buildReportContext(data, report), [data, report]);
   const { currentFormat } = ctx;
-  const d3 = useMemo(() => (currentFormat === 'D3' ? buildD3Props(ctx) : null), [ctx, currentFormat]);
+  const d3 = useMemo(() => (currentFormat === 'NFRS' ? buildD3Props(ctx) : null), [ctx, currentFormat]);
 
   const handlePrint = () => {
     window.print();
@@ -124,7 +126,7 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
               <span className={`text-[11px] px-2 py-0.5 rounded-md font-bold ${
                 currentFormat === 'D2' ? 'bg-emerald-800 text-emerald-200' : 'bg-amber-800 text-amber-200'
               }`}>
-                ढाँचा {currentFormat} ({currentFormat === 'D2' ? 'व्यापारिक / NAS' : 'निर्माण सप्लायर्स / NAS for MEs'})
+                ढाँचा {currentFormat} ({currentFormat === 'D2' ? 'व्यापारिक / NAS' : 'NFRS for MEs'})
               </span>
             </h3>
             <p className="text-xs text-slate-400">
@@ -168,36 +170,39 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
 
       {/* THE PRINTABLE AUDIT REPORT DOCUMENT: one component per printed page */}
       <div className="bg-white text-slate-900 shadow-xl border border-slate-300 mx-auto max-w-[850px] p-8 md:p-12 font-serif text-[13px] leading-relaxed">
-        <CoverPage {...ctx} />
-        <div className="page-break" />
-        <TransmittalPage {...ctx} />
-        <div className="page-break" />
-        <AuditorReportPages {...ctx} />
-        <div className="page-break" />
         {d3 ? (
           <>
-            {/* D3: NAS for Micro Entities statements and numbered notes */}
+            {/* NFRS, in the sample's order: auditor's report, policies, statements, notes, VAT Rec, tax */}
+            <NfrsAuditorReportPages {...ctx} />
+            <div className="page-break" />
+            <D3PolicyNotesPage {...d3} />
+            <div className="page-break" />
+            <D3PolicyNotesPage2 {...d3} />
+            <div className="page-break" />
             <D3FinancialPositionPage {...d3} />
             <div className="page-break" />
             <D3IncomePage {...d3} />
             <div className="page-break" />
-            <D3EquityPage {...d3} />
-            <div className="page-break" />
             <D3CashFlowPage {...d3} />
             <div className="page-break" />
-            <D3PolicyNotesPage {...d3} />
+            <D3EquityPage {...d3} />
             <div className="page-break" />
             <D3PpeSchedulePage {...d3} />
             <div className="page-break" />
             <D3NoteTablesPage {...d3} />
             <div className="page-break" />
-            <D3DisclosuresPage {...d3} />
+            <VatReconciliationPage {...ctx} />
             <div className="page-break" />
-            <TaxComputationPage {...ctx} />
-            <div className="page-break" />
+            <NfrsTaxComputationPage {...d3} />
           </>
         ) : (
           <>
+            <CoverPage {...ctx} />
+            <div className="page-break" />
+            <TransmittalPage {...ctx} />
+            <div className="page-break" />
+            <AuditorReportPages {...ctx} />
+            <div className="page-break" />
             <BalanceSheetPage {...ctx} />
             <div className="page-break" />
             <TradingAccountPage {...ctx} />
@@ -216,9 +221,9 @@ export const AuditReportPreview: React.FC<AuditReportPreviewProps> = ({
             <div className="page-break" />
             <NotesPage {...ctx} />
             <div className="page-break" />
+            <VatReconciliationPage {...ctx} />
           </>
         )}
-        <VatReconciliationPage {...ctx} />
         {/* The annex adds its own page break, and only when the daybook has entries. */}
         <DaybookAnnex {...ctx} />
       </div>

@@ -3,6 +3,7 @@ import { FixedAssetItem } from '../../types/audit';
 import { calculateFixedAssetAmounts, formatNPR, getAdditionPeriods, getPreviousYearFixedAssetAmounts } from '../../utils/auditCalculations';
 import {
   D3CashFlowYear,
+  D3EquityRow,
   D3Figures,
   D3Row,
   d3CashFlow,
@@ -15,10 +16,11 @@ import {
   getD3Figures,
 } from '../../utils/d3Statements';
 import { ReportPageProps } from './reportContext';
+import { getDaysInBsMonth, parseBsDate } from '../../utils/nepaliDate';
 
 /**
- * The D3 (NAS for Micro Entities) statements and notes. Lines and figures come from d3Statements.ts,
- * the same rows the Excel export writes.
+ * The NFRS (NFRS for Micro Entities) statements and notes. Lines and figures come from d3Statements.ts,
+ * the same rows the Excel export writes. (Component names still say D3: this format replaced D3.)
  */
 
 export interface D3PageProps extends ReportPageProps {
@@ -32,8 +34,25 @@ export const buildD3Props = (ctx: ReportPageProps): D3PageProps => {
 };
 
 const fyStart = (fy: string | undefined) => fy?.split('/')[0] ?? '';
+/** "2081/82" → "F/Y 081/082", the sample's column heading. */
+export const fyHeading = (fy: string | undefined) => {
+  const [a, b] = (fy || '').split('/');
+  if (!a || !b) return `F/Y ${fy || ''}`;
+  return `F/Y ${a.slice(-3)}/${(a.slice(0, 2) + b.slice(-2)).slice(-3)}`;
+};
+/** Last day of Ashadh of a B.S. year, as "2082.03.31". */
+const ashadhEnd = (year: number) => `${year}.03.${getDaysInBsMonth(year, 3) ?? 31}`;
+/** Year-end and previous year-end, dotted ("2082.03.31", "2081.03.31"). */
+const yearEnds = (ctx: ReportPageProps) => {
+  const start = parseInt(fyStart(ctx.currentFY), 10);
+  const end = parseBsDate(ctx.data.client.reportingPeriodEnd);
+  return {
+    current: end ? `${end.year}.${String(end.month).padStart(2, '0')}.${String(end.day).padStart(2, '0')}` : ashadhEnd(start + 1),
+    previous: Number.isFinite(start) ? ashadhEnd(start) : '',
+  };
+};
 
-const Page: React.FC<{ ctx: ReportPageProps; title: string; period?: 'asAt' | 'ended'; children: React.ReactNode; signatures?: boolean }> = ({
+const Page: React.FC<{ ctx: ReportPageProps; title: string; period?: 'asAt' | 'ended' | 'period' | 'none'; children: React.ReactNode; signatures?: boolean }> = ({
   ctx,
   title,
   period = 'ended',
@@ -44,12 +63,17 @@ const Page: React.FC<{ ctx: ReportPageProps; title: string; period?: 'asAt' | 'e
     <div>
       <div className="text-center mb-5">
         <h2 className="text-xl font-bold uppercase tracking-tight text-slate-950">{ctx.data.client.entityName}</h2>
-        <p className="text-sm text-slate-700">{ctx.data.client.address}</p>
-        {ctx.data.client.panNo && <p className="text-xs text-slate-600">PAN: {ctx.data.client.panNo}</p>}
+        <p className="text-sm font-semibold uppercase text-slate-800">{ctx.data.client.address}</p>
         <h3 className="text-base font-bold underline underline-offset-4 mt-2 uppercase">{title}</h3>
-        <p className="text-xs text-slate-600 mt-0.5">
-          {period === 'asAt' ? 'As at' : 'For the year ended on'} {ctx.asAtDate} (F.Y. {ctx.currentFY})
-        </p>
+        {period !== 'none' && (
+          <p className="text-sm font-bold underline underline-offset-4 uppercase mt-0.5">
+            {period === 'asAt'
+              ? `As on ${ctx.asAtDate}`
+              : period === 'period'
+                ? `For the period ${fyStart(ctx.currentFY)}/04/01 to ${yearEnds(ctx).current.replace(/\./g, '/')}`
+                : `For the year ended on ${ctx.asAtDate}`}
+          </p>
+        )}
       </div>
       {children}
     </div>
@@ -92,8 +116,8 @@ export const D3Table: React.FC<{ rows: D3Row[]; ctx: ReportPageProps; showNote?:
       <tr className="bg-slate-100 border-b border-slate-800 font-bold">
         <th scope="col" className="py-2 px-3 text-left border-r border-slate-800">Particulars</th>
         {showNote && <th scope="col" className="py-2 px-2 text-center border-r border-slate-800 w-16">Note</th>}
-        <th scope="col" className="py-2 px-3 text-right border-r border-slate-800 w-36">F.Y. {ctx.currentFY}</th>
-        <th scope="col" className="py-2 px-3 text-right w-36">F.Y. {ctx.prevFY}</th>
+        <th scope="col" className="py-2 px-3 text-right border-r border-slate-800 w-36 underline">{fyHeading(ctx.currentFY)}</th>
+        <th scope="col" className="py-2 px-3 text-right w-36 underline">{fyHeading(ctx.prevFY)}</th>
       </tr>
     </thead>
     <tbody>
@@ -115,49 +139,53 @@ export const D3Table: React.FC<{ rows: D3Row[]; ctx: ReportPageProps; showNote?:
 export const D3FinancialPositionPage: React.FC<D3PageProps> = (p) => (
   <Page ctx={p} title="Statement of Financial Position" period="asAt">
     <D3Table ctx={p} rows={d3FinancialPositionRows(p.figures)} />
-    <p className="mt-2 text-[11px] text-slate-600">The accompanying notes form an integral part of the financial statements.</p>
+    <p className="mt-2 text-[11px] italic text-slate-600">Note: Notes 1 to 3 form an integral part of the financial statements.</p>
   </Page>
 );
 
 export const D3IncomePage: React.FC<D3PageProps> = (p) => (
-  <Page ctx={p} title="Statement of Income & Expenditure">
+  <Page ctx={p} title="Income Statement" period="period">
     <D3Table ctx={p} rows={d3IncomeRows(p.figures, p.report)} />
   </Page>
 );
 
-export const D3EquityPage: React.FC<D3PageProps> = (p) => {
-  const rows = d3EquityRows(p.data, p.report, p.figures, `1st Shrawan ${fyStart(p.currentFY)}`, p.asAtDate);
-  return (
-    <Page ctx={p} title="Statement of Changes in Equity">
-      <table className="w-full border-collapse border border-slate-800 text-xs">
-        <thead>
-          <tr className="bg-slate-100 border-b border-slate-800 font-bold">
-            {['Particulars', 'Share Capital', 'Share Premium', 'Retained Earnings', 'Other Reserves', 'Total'].map((h, i) => (
-              <th key={h} scope="col" className={`py-2 px-2 border-r border-slate-800 last:border-r-0 ${i === 0 ? 'text-left' : 'text-right w-24'}`}>
-                {h}
-              </th>
+const EquityTable: React.FC<{ rows: D3EquityRow[]; caption: string }> = ({ rows, caption }) => (
+  <div className="mb-6">
+    {caption && <h4 className="font-bold text-xs mb-1.5">{caption}</h4>}
+    <table className="w-full border-collapse border border-slate-800 text-xs">
+      <thead>
+        <tr className="bg-slate-100 border-b border-slate-800 font-bold">
+          {['Particular', 'Share Capital', 'Share Premium', 'Revaluation Reserves', 'Retained Earning', 'Others Reserve', 'Total'].map((h, i) => (
+            <th key={h} scope="col" className={`py-2 px-2 border-r border-slate-800 last:border-r-0 ${i === 0 ? 'text-left' : 'text-right w-24'}`}>
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.label} className={`border-b border-slate-200 ${r.bold ? 'font-bold bg-slate-50' : ''}`}>
+            <td className="py-1.5 px-2 border-r border-slate-800">{r.label}</td>
+            {[r.shareCapital, r.sharePremium, r.revaluationReserves, r.retainedEarnings, r.otherReserves, r.total].map((v, i) => (
+              <td key={i} className="py-1.5 px-2 text-right font-mono border-r border-slate-800 last:border-r-0">
+                {formatNPR(v)}
+              </td>
             ))}
           </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.label} className={`border-b border-slate-200 ${r.bold ? 'font-bold bg-slate-50' : ''}`}>
-              <td className="py-1.5 px-2 border-r border-slate-800">{r.label}</td>
-              {[r.shareCapital, r.sharePremium, r.retainedEarnings, r.otherReserves, r.total].map((v, i) => (
-                <td key={i} className="py-1.5 px-2 text-right font-mono border-r border-slate-800 last:border-r-0">
-                  {formatNPR(v)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </Page>
-  );
-};
+        ))}
+      </tbody>
+    </table>
+  </div>
+);
+
+export const D3EquityPage: React.FC<D3PageProps> = (p) => (
+  <Page ctx={p} title="Statement of Change in Equity">
+    <EquityTable caption="" rows={d3EquityRows(p.data, p.report, p.figures, 'current')} />
+  </Page>
+);
 
 export const D3CashFlowPage: React.FC<D3PageProps> = (p) => (
-  <Page ctx={p} title="Statement of Cash Flows">
+  <Page ctx={p} title="Statement of Cash Flow" period="none">
     <D3Table ctx={p} rows={d3CashFlowRows(p.cashFlow)} showNote={false} />
     {!p.cashFlow.current.isReconciled && (
       <p className="mt-2 text-[11px] text-rose-700 no-print">
@@ -167,143 +195,278 @@ export const D3CashFlowPage: React.FC<D3PageProps> = (p) => (
   </Page>
 );
 
-/** Notes 1 and 2: general information and accounting policies (generic wording for a micro entity). */
+type Policy = { id: string; title: string; text?: string; parts?: [string, string][] };
+
+const PolicyList: React.FC<{ items: Policy[] }> = ({ items }) => (
+  <div className="space-y-2.5">
+    {items.map((item) => (
+      <div key={item.id}>
+        <h4 className="font-bold">
+          {item.id} {item.title}
+        </h4>
+        {item.text && <p>{item.text}</p>}
+        {item.parts?.map(([title, text]) => (
+          <p key={title} className="mt-1">
+            <span className="font-semibold italic">{title}: </span>
+            {text}
+          </p>
+        ))}
+      </div>
+    ))}
+  </div>
+);
+
+/** Notes 1 and 2 (to 2.2.5): general information, basis of preparation and the first policies. */
 export const D3PolicyNotesPage: React.FC<D3PageProps> = (p) => {
   const { client } = p.data;
+  const standard = client.accountingStandard || 'NFRS for MEs (Nepal Financial Reporting Standard for Micro Entities)';
   const rates = d3DepreciationRates(p.data);
-  const policies: [string, string][] = [
-    ['Impairment', 'At each reporting date the entity reviews its assets for signs of impairment. Where the recoverable amount of an asset is lower than its carrying amount, the difference is recognised as an expense.'],
-    ['Foreign Currency', 'Transactions in foreign currency are recorded at the rate on the date of the transaction. Monetary balances in foreign currency are translated at the closing rate and differences are taken to income or expenditure.'],
-    ['Property, Plant & Equipment', 'Property, plant and equipment are stated at cost less accumulated depreciation and impairment. Cost includes the purchase price and the costs of bringing the asset to working condition.'],
-    [
-      'Depreciation',
-      `Depreciation is charged on the written down value of each block of assets, as allowed by the Income Tax Act, 2058. Additions made in Magh–Chaitra are depreciated at two-thirds of the rate and those made in Baishakh–Ashadh at one-third.${rates.length ? ` Rates used: ${rates.join('; ')}.` : ''}`,
-    ],
-    ['Leased Assets', 'Lease payments under operating leases are charged as an expense over the lease term.'],
-    ['Investments', 'Investments are stated at cost less any impairment in value.'],
-    ['Trade & Other Receivables', 'Receivables are stated at the amount due less any allowance for amounts that are not expected to be recovered.'],
-    ['Inventories', 'Inventories are valued at the lower of cost and net realisable value. Cost is determined on a first-in, first-out or weighted average basis.'],
-    ['Cash & Cash Equivalents', 'Cash and cash equivalents are cash in hand and balances with banks and financial institutions.'],
-    ['Share Capital', "Capital introduced by the proprietor is shown as share capital; the proprietor's drawings are shown as a reduction of equity."],
-    ['Borrowing Costs', 'Borrowing costs are recognised as an expense in the period in which they are incurred.'],
-    ['Retirement Benefits', 'Contributions and provisions for employee retirement benefits are charged as an expense in the year the service is rendered.'],
-    ['Taxation', 'Income tax is provided on the taxable income for the year as per the Income Tax Act, 2058. Deferred tax is not recognised.'],
-    ['Government Grant', 'Grants are recognised when there is reasonable assurance that the conditions will be met and the grant received.'],
-    ['Trade & Other Payables', 'Payables are stated at the amount payable.'],
-    ['Provisions', 'A provision is recognised when there is a present obligation from a past event, payment is probable and the amount can be estimated reliably.'],
-    ['Revenue', 'Revenue from the sale of goods is recognised when the goods are delivered and is shown net of VAT and discounts. Interest income is recognised as it accrues.'],
-    ['Expenses', 'Expenses are recognised on an accrual basis.'],
+  const basis: Policy[] = [
+    { id: '2.1.1', title: 'Statement of Compliance', text: `The financial statements have been prepared in accordance with ${standard}.` },
+    { id: '2.1.2', title: 'Basis of Measurement', text: 'The financial statements have been prepared on the historical cost basis, except investments held for trading, which are measured at fair value.' },
+    {
+      id: '2.1.3',
+      title: 'Critical Accounting Estimates',
+      text: 'Preparing financial statements requires management to make estimates and judgements in applying the accounting policies. They are reviewed on an ongoing basis, based on past experience and reasonable expectations about future events; actual results may differ.',
+    },
+    { id: '2.1.4', title: 'Functional and Presentation Currency', text: "The financial statements are presented in Nepalese Rupees (NPR), the entity's functional currency." },
+  ];
+  const policies: Policy[] = [
+    {
+      id: '2.2.1',
+      title: 'Impairment of Non-Financial Assets',
+      text: 'Assets are reviewed for impairment when events or changes in circumstances indicate that their carrying amount may not be recoverable. An asset whose carrying amount exceeds its recoverable amount (the higher of value in use and fair value less costs to sell) is written down to that amount, and the loss is recognised in profit or loss.',
+    },
+    {
+      id: '2.2.2',
+      title: 'Property, Plant and Equipment',
+      text: 'Property, plant and equipment are recognised at cost, which includes the purchase price and the costs directly attributable to bringing the asset to working condition, and are then carried at cost less accumulated depreciation and impairment. Gains and losses on disposal are the difference between the proceeds and the carrying amount.',
+    },
+    {
+      id: '2.2.3',
+      title: 'Depreciation',
+      text: 'Freehold land is not depreciated, and assets under construction are depreciated once ready for use. Other assets are depreciated on the written down value method at the rates and in the manner prescribed by the Income Tax Act, 2058: additions made in Magh–Chaitra at two-thirds of the rate and additions made in Baishakh–Ashadh at one-third.',
+    },
+  ];
+  const later: Policy[] = [
+    { id: '2.2.5', title: 'Intangible Assets', text: 'Purchased computer software and other intangible assets are capitalised at the cost of acquiring them and bringing them to use, and are amortised over their estimated useful lives.' },
   ];
   return (
-    <Page ctx={p} title="Notes to the Financial Statements" signatures={false}>
+    <Page ctx={p} title="Significant Accounting Policies and Notes to the Accounts" signatures={false}>
       <div className="space-y-3 text-xs leading-relaxed text-slate-800">
         <div>
-          <h4 className="font-bold">1. General Information</h4>
+          <h4 className="font-bold">1. The Company General Information</h4>
           <p>
             {client.entityName}
-            {client.address ? `, ${client.address},` : ''} is registered as {client.businessType || 'a business entity'} in Nepal
-            {client.panNo ? ` with PAN ${client.panNo}` : ''}. These financial statements are for F.Y. {p.currentFY} and
-            were approved by the proprietor.
+            {client.address ? `, ${client.address},` : ''} is {client.businessType ? `a ${client.businessType}` : 'a business entity'} registered in Nepal
+            {client.regdDate ? ` on ${client.regdDate}` : ''}
+            {client.panNo ? `, with PAN ${client.panNo} at the Inland Revenue Department` : ''}. Its registered office and principal place of business are at the
+            same address. These financial statements are for F.Y. {p.currentFY}.
           </p>
         </div>
         <div>
-          <h4 className="font-bold">2.1 Basis of Preparation</h4>
-          <p>
-            The financial statements are prepared in accordance with the Nepal Accounting Standards for Micro Entities (NAS for MEs)
-            on the historical cost basis and the accrual concept. Preparing them requires estimates and judgements, which are reviewed
-            on an ongoing basis. The functional and presentation currency is the Nepalese Rupee (NPR).
-          </p>
+          <h4 className="font-bold">2. Significant Accounting Policies</h4>
+          <h4 className="font-bold mt-2">2.1 Basis of Preparation</h4>
+          <PolicyList items={basis} />
         </div>
         <div>
-          <h4 className="font-bold">2.2 Significant Accounting Policies</h4>
-          <ol className="mt-1 space-y-1.5">
-            {policies.map(([title, text], i) => (
-              <li key={title}>
-                <span className="font-semibold">
-                  2.2.{i + 1} {title}:
-                </span>{' '}
-                {text}
-              </li>
-            ))}
-          </ol>
+          <h4 className="font-bold">2.2 Accounting Policies</h4>
+          <p>The policies below have been applied consistently to all the years presented, unless stated otherwise.</p>
+          <div className="mt-2">
+            <PolicyList items={policies} />
+          </div>
+          <h4 className="font-bold mt-2.5">2.2.4 Rates of Depreciation</h4>
+          {rates.length === 0 ? (
+            <p>No depreciable assets.</p>
+          ) : (
+            <table className="mt-1 border-collapse text-xs">
+              <thead>
+                <tr className="font-semibold">
+                  <th scope="col" className="pr-10 text-left">Particulars</th>
+                  <th scope="col" className="text-right">Depreciation Rate (%)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rates.map((r) => (
+                  <tr key={r.name}>
+                    <td className="pr-10">{r.name}</td>
+                    <td className="text-right font-mono">{r.rate}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <div className="mt-2.5">
+            <PolicyList items={later} />
+          </div>
         </div>
       </div>
     </Page>
   );
 };
 
-const ScheduleTable: React.FC<{ title: string; assets: FixedAssetItem[]; ctx: ReportPageProps }> = ({ title, assets, ctx }) => {
-  const cells = assets.map((a) => {
+/** Policies 2.2.6 to 2.2.15. */
+export const D3PolicyNotesPage2: React.FC<D3PageProps> = (p) => {
+  const policies: Policy[] = [
+    { id: '2.2.6', title: 'Investments', text: 'Investments are measured at cost, less any impairment.' },
+    { id: '2.2.7', title: 'Trade and Other Receivables', text: 'Receivables are stated at cost less any provision for impairment; the provision is recognised in profit or loss.' },
+    {
+      id: '2.2.8',
+      title: 'Inventories',
+      text: 'Inventories are valued at the lower of cost and net realisable value. Cost is worked out on the first-in, first-out (FIFO) method and includes the costs of bringing the goods to their present location. A provision is made for obsolete stock where needed.',
+    },
+    {
+      id: '2.2.9',
+      title: 'Cash and Cash Equivalents',
+      text: 'Cash and cash equivalents are cash in hand, bank balances and call deposits. Bank overdrafts repayable on demand are shown within loans and borrowings under current liabilities.',
+    },
+    { id: '2.2.10', title: 'Share Capital', text: "Capital introduced by the proprietor is classified as equity; the proprietor's withdrawals reduce equity." },
+    {
+      id: '2.2.11',
+      title: 'Retirement Benefits',
+      parts: [
+        ['Defined contribution benefits', 'Contributions are recognised as an expense in the period the service is rendered.'],
+        ['Defined benefit schemes', 'Obligations are recognised as a liability at the amount that would be payable if employees left at the reporting date, using the simplified method allowed for micro entities.'],
+      ],
+    },
+    {
+      id: '2.2.12',
+      title: 'Taxation',
+      parts: [
+        ['Income tax', 'Income tax for the year is the current tax, recognised in profit or loss. Deferred tax is not recognised.'],
+        ['Current tax', 'Current tax is the tax payable on the taxable income for the year under the Income Tax Act, 2058, at the rates in force at the reporting date, with any adjustment for earlier years.'],
+        [
+          'Value Added Tax (VAT)',
+          'Revenue, expenses and assets are recognised net of VAT, except where the VAT is not recoverable, in which case it is included in the cost of the asset or expense. The net VAT recoverable from or payable to the tax authority is shown within receivables or payables.',
+        ],
+      ],
+    },
+    { id: '2.2.13', title: 'Trade and Other Payables', text: 'Trade and other payables are stated at cost.' },
+    {
+      id: '2.2.14',
+      title: 'Revenue',
+      text: 'Revenue is recognised when it is probable that the economic benefits will flow to the entity and the amount can be measured reliably. It is measured at the fair value of the consideration, net of VAT.',
+      parts: [
+        ['Sale of goods', 'Recognised when the significant risks and rewards of ownership have passed to the buyer.'],
+        ['Dividend', 'Recognised when the right to receive it is established.'],
+        ['Other income', 'Recognised on an accrual basis.'],
+      ],
+    },
+    {
+      id: '2.2.15',
+      title: 'Expenses',
+      parts: [
+        ['Operating lease payments', 'Charged to profit or loss on a straight-line basis over the lease term.'],
+        ['Financing costs', 'Interest on borrowings is charged to profit or loss in the period it is incurred.'],
+        ['Staff bonus', 'Provided in accordance with the Bonus Act, 2030, where it applies.'],
+      ],
+    },
+  ];
+  return (
+    <Page ctx={p} title="Significant Accounting Policies and Notes to the Accounts (continued)" signatures={false}>
+      <div className="space-y-3 text-xs leading-relaxed text-slate-800">
+        <PolicyList items={policies} />
+        <h4 className="font-bold">3. Others Explanatory Notes</h4>
+      </div>
+    </Page>
+  );
+};
+
+const blockOf = (a: FixedAssetItem) => a.block.split(' (')[0].toUpperCase();
+const TANGIBLE_BLOCKS = ['BLOCK A', 'BLOCK B', 'BLOCK C', 'BLOCK D'];
+
+const ScheduleTable: React.FC<{ note: string; title: string; assets: FixedAssetItem[]; ctx: ReportPageProps }> = ({ note, title, assets, ctx }) => {
+  const ends = yearEnds(ctx);
+  const valuesOf = (a: FixedAssetItem) => {
     const c = calculateFixedAssetAmounts(a);
-    return {
-      a,
-      values: [
-        a.openingBalance || 0,
-        getAdditionPeriods(a).first,
-        getAdditionPeriods(a).second,
-        getAdditionPeriods(a).third,
-        a.disposalsDuringYear || 0,
-        c.depreciationBase,
-        null,
-        c.depreciation,
-        c.netBookValue,
-      ] as (number | null)[],
-      previousNet: getPreviousYearFixedAssetAmounts(a).netBookValue,
-    };
-  });
-  const totals = cells[0]?.values.map((_, i) => (i === 6 ? null : cells.reduce((s, c) => s + (c.values[i] || 0), 0))) ?? [];
-  const previousTotal = cells.reduce((s, c) => s + c.previousNet, 0);
-  const headers = ['Opening', 'Add: Up To Poush', 'Add: Magh To Chaitra', 'Add: Baishakh To Ashadh', 'Disposal', 'Total For Dep.', '%', 'Dep. Amount', `Net Value ${ctx.currentFY}`, `Net Value ${ctx.prevFY}`];
+    const prev = getPreviousYearFixedAssetAmounts(a);
+    const periods = getAdditionPeriods(a);
+    const upToLastYear = a.depreciationUpToLastYear || 0;
+    return [
+      a.openingBalance || 0,
+      periods.first,
+      periods.second,
+      periods.third,
+      a.disposalsDuringYear || 0,
+      c.depreciationBase,
+      null,
+      upToLastYear,
+      c.depreciation,
+      upToLastYear + c.depreciation,
+      c.netBookValue,
+      prev.netBookValue,
+    ] as (number | null)[];
+  };
+  const groups = note === '3.1' ? TANGIBLE_BLOCKS.concat([...new Set(assets.map(blockOf))].filter((b) => !TANGIBLE_BLOCKS.includes(b))) : [null];
+  const all = assets.map(valuesOf);
+  const totals = Array.from({ length: 12 }, (_, i) => (i === 6 ? null : all.reduce((sum, v) => sum + (v[i] || 0), 0)));
+  const cell = 'py-1 px-px text-right border-r border-slate-800 whitespace-nowrap';
   return (
     <div className="mb-6">
-      <h4 className="font-bold text-xs mb-2">{title}</h4>
-      <table className="w-full table-fixed border-collapse border border-slate-800 text-[8px] leading-tight">
+      <div className="flex justify-between items-end mb-1">
+        <h4 className="font-bold text-xs">{title}</h4>
+        <span className="italic text-[11px]">Note {note}</span>
+      </div>
+      <table className="w-full table-fixed border-collapse border border-slate-800 text-[7px] leading-tight">
         <colgroup>
-          <col className="w-[9.5%]" />
-          {headers.map((h, i) => (
-            <col key={h} className={i === 6 ? 'w-[4.5%]' : 'w-[8.6%]'} />
+          <col className="w-[9%]" />
+          {Array.from({ length: 12 }, (_, i) => (
+            <col key={i} className={i === 6 ? 'w-[4.2%]' : 'w-[7.88%]'} />
           ))}
         </colgroup>
-        <thead>
-          <tr className="bg-slate-100 border-b border-slate-800 font-bold">
-            <th scope="col" className="py-1 px-1 text-left border-r border-slate-800">Particulars</th>
-            {headers.map((h) => (
-              <th key={h} scope="col" className="py-1 px-0.5 text-right border-r border-slate-800 last:border-r-0 break-words">
+        <thead className="bg-slate-100 font-bold">
+          <tr className="border-b border-slate-800">
+            <th scope="col" rowSpan={2} className="py-1 px-1 text-left border-r border-slate-800">Particular</th>
+            {['Opening', 'Shrawan to Poush', 'Magh to Chaitra', 'Baishakh to Asad', 'Deduction', 'Total', 'Rate'].map((h) => (
+              <th key={h} scope="col" rowSpan={2} className="py-1 px-0.5 text-right border-r border-slate-800">
+                {h}
+              </th>
+            ))}
+            <th scope="colgroup" colSpan={3} className="py-1 px-0.5 text-center border-r border-b border-slate-800">Depreciation</th>
+            <th scope="col" rowSpan={2} className="py-1 px-0.5 text-right border-r border-slate-800">Balance {ends.current}</th>
+            <th scope="col" rowSpan={2} className="py-1 px-0.5 text-right">Balance {ends.previous}</th>
+          </tr>
+          <tr className="border-b border-slate-800">
+            {['Up to Last Year', 'Current Year', 'Total'].map((h) => (
+              <th key={h} scope="col" className="py-1 px-0.5 text-right border-r border-slate-800">
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="font-mono">
-          {cells.length === 0 && (
-            <tr>
-              <td colSpan={11} className="py-2 px-2 text-center font-sans text-slate-500">
-                None
+        <tbody className="font-sans tabular-nums tracking-tighter">
+          {groups.map((group) => {
+            const inGroup = group === null ? assets : assets.filter((a) => blockOf(a) === group);
+            return (
+              <React.Fragment key={group ?? 'all'}>
+                {group && (
+                  <tr className="bg-slate-50">
+                    <td colSpan={13} className="py-0.5 px-1 font-sans font-bold">
+                      {group}
+                    </td>
+                  </tr>
+                )}
+                {inGroup.map((a) => (
+                  <tr key={a.id} className="border-b border-slate-200">
+                    <td className="py-1 px-1 font-sans border-r border-slate-800">{a.name}</td>
+                    {valuesOf(a).map((v, i) => (
+                      <td key={i} className={`${cell} last:border-r-0`}>
+                        {i === 6 ? `${a.ratePercent}%` : formatNPR(v)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </React.Fragment>
+            );
+          })}
+          <tr className="font-bold bg-slate-100 border-t-2 border-slate-900">
+            <td className="py-1 px-1 font-sans border-r border-slate-800">Total</td>
+            {totals.map((v, i) => (
+              <td key={i} className={`${cell} last:border-r-0`}>
+                {v === null ? '' : formatNPR(v)}
               </td>
-            </tr>
-          )}
-          {cells.map(({ a, values, previousNet }) => (
-            <tr key={a.id} className="border-b border-slate-200">
-              <td className="py-1 px-1 font-sans border-r border-slate-800">{a.name}</td>
-              {values.map((v, i) => (
-                <td key={i} className="py-1 px-0.5 text-right border-r border-slate-800">
-                  {i === 6 ? `${a.ratePercent}%` : formatNPR(v)}
-                </td>
-              ))}
-              <td className="py-1 px-0.5 text-right">{formatNPR(previousNet)}</td>
-            </tr>
-          ))}
-          {cells.length > 0 && (
-            <tr className="font-bold bg-slate-100 border-t-2 border-slate-900">
-              <td className="py-1 px-1 font-sans border-r border-slate-800">Total</td>
-              {totals.map((v, i) => (
-                <td key={i} className="py-1 px-0.5 text-right border-r border-slate-800">
-                  {v === null ? '' : formatNPR(v)}
-                </td>
-              ))}
-              <td className="py-1 px-0.5 text-right">{formatNPR(previousTotal)}</td>
-            </tr>
-          )}
+            ))}
+          </tr>
         </tbody>
       </table>
     </div>
@@ -311,50 +474,25 @@ const ScheduleTable: React.FC<{ title: string; assets: FixedAssetItem[]; ctx: Re
 };
 
 export const D3PpeSchedulePage: React.FC<D3PageProps> = (p) => (
-  <Page ctx={p} title="Note 3.1: Property, Plant & Equipment and Intangible Assets">
-    <ScheduleTable title="3.1.1 Property, Plant & Equipment" assets={p.figures.tangibleAssets} ctx={p} />
-    {p.figures.intangibleAssets.length > 0 && <ScheduleTable title="3.1.2 Intangible Assets" assets={p.figures.intangibleAssets} ctx={p} />}
-    <p className="text-[11px] text-slate-600">Depreciation is charged at the block rate on the written down value: the opening balance (less disposals) and Shrawan–Poush additions at the full rate, Magh–Chaitra additions at 2/3 and Baishakh–Ashadh additions at 1/3 of the rate.</p>
+  <Page ctx={p} title="Non Current Assets" period="none">
+    <ScheduleTable note="3.1" title="Property, Plant and Equipment" assets={p.figures.tangibleAssets} ctx={p} />
+    <ScheduleTable note="3.2" title="Intangible" assets={p.figures.intangibleAssets} ctx={p} />
   </Page>
 );
 
-/** Notes 3.2 to 3.22, two columns of small tables. */
+/** Notes 3.3 to 3.23, as small tables. */
 export const D3NoteTablesPage: React.FC<D3PageProps> = (p) => {
   const notes = d3Notes(p.data, p.report, p.figures);
   return (
-    <Page ctx={p} title="Notes to the Financial Statements (continued)" signatures={false}>
+    <Page ctx={p} title="Note to Financial Statement" period="none">
       <div className="space-y-4">
         {notes.map((note) => (
           <div key={note.id} className="break-inside-avoid">
-            <h4 className="font-bold text-xs mb-1">
-              {note.id} {note.title}
+            <h4 className="font-bold text-xs mb-1 flex justify-between">
+              <span>{note.title}</span>
+              <span className="italic font-normal">Note {note.id}</span>
             </h4>
             <D3Table ctx={p} rows={note.rows} showNote={false} />
-          </div>
-        ))}
-      </div>
-    </Page>
-  );
-};
-
-/** Notes 3.24 to 3.28: the standard disclosures. */
-export const D3DisclosuresPage: React.FC<D3PageProps> = (p) => {
-  const items: [string, string][] = [
-    ['3.23 Income Tax', `Income tax for the year is रु. ${formatNPR(p.report.calculatedTaxLiabilityCurrent)}, worked out in the tax computation annexed to this report.`],
-    ['3.24 Changes in Accounting Policies', 'There were no changes in accounting policies during the year.'],
-    ['3.25 Contingencies', 'There were no contingent liabilities or commitments at the reporting date, other than those stated in these financial statements.'],
-    ['3.26 Related Party Transactions', "Transactions with the proprietor are limited to capital introduced and drawings, shown in the Statement of Changes in Equity."],
-    ['3.27 Current / Non-current Classification', 'Assets and liabilities expected to be realised or settled within twelve months of the reporting date are classified as current; all others as non-current.'],
-    ['3.28 Prior Period Errors', p.report.lossAdjustmentCurrent ? `An adjustment of रु. ${formatNPR(p.report.lossAdjustmentCurrent)} relating to earlier years is shown in the Statement of Income & Expenditure.` : 'No prior period errors were identified during the year.'],
-    ['3.29 Figures', 'Previous year figures have been regrouped or rearranged where necessary. Figures are rounded to the nearest paisa.'],
-  ];
-  return (
-    <Page ctx={p} title="Notes to the Financial Statements (continued)">
-      <div className="space-y-3 text-xs leading-relaxed text-slate-800">
-        {items.map(([title, text]) => (
-          <div key={title}>
-            <h4 className="font-bold">{title}</h4>
-            <p>{text}</p>
           </div>
         ))}
       </div>

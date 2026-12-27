@@ -178,7 +178,7 @@ export const SAMPLE_D2_NS_STEEL: AuditData = {
 };
 
 /**
- * D3 sample (NAS for Micro Entities): a made-up construction materials supplier. Names, PAN and figures
+ * NFRS sample (NFRS for Micro Entities): a made-up construction materials supplier. Names, PAN and figures
  * are invented for demonstration; both years balance and both cash flows end at the balance-sheet cash.
  */
 const vatMonth = (monthName: string, nepaliMonth: string, taxableSales: number, taxablePurchase: number, vatPaidToBank: number) => ({
@@ -197,7 +197,7 @@ const vatMonth = (monthName: string, nepaliMonth: string, taxableSales: number, 
 });
 
 export const SAMPLE_D3_MICRO_ENTITY: AuditData = {
-  auditTemplateType: 'D3',
+  auditTemplateType: 'NFRS',
   daybook: getDefaultDaybookData(),
   auditor: {
     firmName: 'Sample Audit Associates',
@@ -219,7 +219,7 @@ export const SAMPLE_D3_MICRO_ENTITY: AuditData = {
     regdNo: '0000/078/079',
     regdDate: '2078-04-01',
     address: 'Kathmandu, Nepal',
-    accountingStandard: 'NAS for MEs (साना संस्थाको लागि नेपाल लेखामान)',
+    accountingStandard: 'NFRS for MEs (Nepal Financial Reporting Standard for Micro Entities)',
     currentFiscalYear: '2081/82',
     previousFiscalYear: '2080/81',
     reportingPeriodEnd: '2082-03-31',
@@ -293,6 +293,7 @@ export const SAMPLE_D3_MICRO_ENTITY: AuditData = {
       disposalsDuringYear: 0,
       previousYearNetValue: 180000,
       previousYearDepreciation: 60000,
+      depreciationUpToLastYear: 140000,
     },
     {
       id: 'fa-2',
@@ -308,6 +309,7 @@ export const SAMPLE_D3_MICRO_ENTITY: AuditData = {
       disposalsDuringYear: 0,
       previousYearNetValue: 120000,
       previousYearDepreciation: 40000,
+      depreciationUpToLastYear: 40000,
     },
     {
       id: 'fa-3',
@@ -323,6 +325,7 @@ export const SAMPLE_D3_MICRO_ENTITY: AuditData = {
       disposalsDuringYear: 0,
       previousYearNetValue: 1800000,
       previousYearDepreciation: 450000,
+      depreciationUpToLastYear: 1000000,
     },
     {
       id: 'fa-4',
@@ -338,6 +341,7 @@ export const SAMPLE_D3_MICRO_ENTITY: AuditData = {
       disposalsDuringYear: 0,
       previousYearNetValue: 60000,
       previousYearDepreciation: 15000,
+      depreciationUpToLastYear: 15000,
     },
   ],
   currentAssets: {

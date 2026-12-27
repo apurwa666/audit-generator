@@ -12,7 +12,7 @@ export const NotesPage: React.FC<ReportPageProps> = ({ data, currentFormat, curr
           </h2>
           <p className="text-sm text-slate-700">{data.client.address}</p>
           <h3 className="text-base font-bold underline underline-offset-4 mt-2 uppercase">
-            {currentFormat === 'D3'
+            {currentFormat === 'NFRS'
               ? 'Significant Accounting Policies & Explanatory Notes (NAS for MEs Disclosures)'
               : 'Significant Accounting Policies & Notes to the Financial Statements (NAS)'}
           </h3>
@@ -25,7 +25,7 @@ export const NotesPage: React.FC<ReportPageProps> = ({ data, currentFormat, curr
               १. संस्थाको पृष्ठभूमि तथा कानूनी स्थिति (1. Reporting Entity & Status)
             </h4>
             <p>
-              <strong>{data.client.entityName}</strong> नेपालको प्रचलित कानून अनुसार दर्ता भएको {data.client.businessType} हो। यसको स्थायी लेखा नम्बर <strong>{data.client.panNo}</strong> रहेको छ र यो संस्था {data.client.address} मा अवस्थित रही मुख्यतया {currentFormat === 'D3' ? 'निर्माण सामग्री खरिद-बिक्री तथा सप्लायर्स' : 'व्यापारिक तथा उत्पादन'} कारोबार सञ्चालन गर्दै आएको छ।
+              <strong>{data.client.entityName}</strong> नेपालको प्रचलित कानून अनुसार दर्ता भएको {data.client.businessType} हो। यसको स्थायी लेखा नम्बर <strong>{data.client.panNo}</strong> रहेको छ र यो संस्था {data.client.address} मा अवस्थित रही मुख्यतया {currentFormat === 'NFRS' ? 'निर्माण सामग्री खरिद-बिक्री तथा सप्लायर्स' : 'व्यापारिक तथा उत्पादन'} कारोबार सञ्चालन गर्दै आएको छ।
             </p>
           </div>
 
@@ -66,7 +66,7 @@ export const NotesPage: React.FC<ReportPageProps> = ({ data, currentFormat, curr
             </p>
           </div>
 
-          {currentFormat === 'D3' && (
+          {currentFormat === 'NFRS' && (
             <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg">
               <h4 className="font-bold text-amber-950 text-sm mb-1">
                 ६. आयकर ऐनको दफा १४ अनुसार अस्वीकृत ब्याज (6. Section 14 Disallowed Interest Note)
@@ -79,7 +79,7 @@ export const NotesPage: React.FC<ReportPageProps> = ({ data, currentFormat, curr
 
           <div>
             <h4 className="font-bold text-slate-950 text-sm mb-1">
-              {currentFormat === 'D3' ? '७' : '६'}. आयकर तथा कर दायित्व व्यवस्था (Taxation & Provisions)
+              {currentFormat === 'NFRS' ? '७' : '६'}. आयकर तथा कर दायित्व व्यवस्था (Taxation & Provisions)
             </h4>
             <p>
               चालु वर्षको करयोग्य आयमा नेपाल सरकारको आयकर ऐन, २०५८ तथा प्रचलित आर्थिक ऐनका स्ल्याब तथा दर अनुसार आयकर व्यवस्था गरिएको छ र स्रोतमा कट्टा भएको कर (TDS) तथा अग्रिम करलाई समायोजन गरिएको छ।

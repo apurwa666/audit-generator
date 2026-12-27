@@ -19,7 +19,11 @@ export interface ClientProfile {
   regdNo: string; // e.g., 12345/075/076
   regdDate: string; // e.g., 2072-04-27
   address: string; // e.g., Tikathali, Lalitpur / Kathmandu
-  accountingStandard: 'NAS for MEs (साना संस्थाको लागि नेपाल लेखामान)' | 'NFRS for SMEs' | 'Nepal Accounting Standards (NAS)';
+  accountingStandard:
+    | 'NFRS for MEs (Nepal Financial Reporting Standard for Micro Entities)'
+    | 'NAS for MEs (साना संस्थाको लागि नेपाल लेखामान)'
+    | 'NFRS for SMEs'
+    | 'Nepal Accounting Standards (NAS)';
   currentFiscalYear: string; // e.g., 2080/81 or 2081/82
   previousFiscalYear: string; // e.g., 2079/80 or 2080/81
   reportingPeriodEnd: string; // e.g., 31st Ashadh 2081 (July 15, 2024)
@@ -41,6 +45,11 @@ export interface FixedAssetItem {
   previousYearNetValue: number;
   /** Last year's depreciation on this asset (typed). Feeds last year's P&L and Schedule 3. */
   previousYearDepreciation?: number;
+  /**
+   * Accumulated depreciation up to the end of last year, for the NFRS Note 3.1 "Up to last year"
+   * column. Informational only: the opening balance is already the written down value.
+   */
+  depreciationUpToLastYear?: number;
 }
 
 export interface VatMonthRecord {
@@ -67,12 +76,12 @@ export interface AdminExpenseItem {
   nepaliLabel: string; // e.g., लेखापरीक्षण खर्च
   currentYear: number;
   previousYear: number;
-  /** D3 grouping: "employee" goes to Employee Benefit Expenses (3.20), anything else to Other Expenditure (3.22). */
+  /** NFRS grouping: "employee" goes to Salary (Note 3.18), anything else to Administrative Expenses (Note 3.17). */
   category?: 'employee' | 'other';
 }
 
 /**
- * Balances the D3 (NAS for MEs) statements show that D2 has no field for. All are included in
+ * Balances the NFRS (NFRS for MEs) statements show that D2 has no field for. All are included in
  * the balance sheet totals in both formats; D2 shows them only when they are not zero.
  */
 export interface D3Balances {
@@ -117,7 +126,7 @@ export interface CashFlowInputs {
   previousYearLoanChange?: number; // Financing: Loan increase/(decrease)
   /** Cash and bank at the start of the previous year (the year before last's closing). */
   previousYearOpeningCash?: number;
-  /** D3 layout, previous year only (signed as cash effects). */
+  /** NFRS layout, previous year only (signed as cash effects). */
   previousYearReceivablesChange?: number;
   previousYearInventoriesChange?: number;
   previousYearPayablesChange?: number;
@@ -127,7 +136,7 @@ export interface CashFlowInputs {
 }
 
 export interface AuditData {
-  auditTemplateType?: 'D2' | 'D3';
+  auditTemplateType?: 'D2' | 'NFRS';
   auditor: AuditorProfile;
   client: ClientProfile;
 
@@ -270,7 +279,7 @@ export interface AuditData {
   /** Cash flow statement figures that have to be typed in. */
   cashFlowInputs?: CashFlowInputs;
 
-  /** Balances used by the D3 statements (entered on the D3 Notes step). */
+  /** Balances used by the NFRS statements (entered on the NFRS Notes step; the key stays `d3` for saved data). */
   d3?: D3Balances;
 
   // Daily Transaction Daybook (Aligned with Nepal Government Framework)

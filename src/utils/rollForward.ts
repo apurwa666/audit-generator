@@ -35,8 +35,8 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
   const d3Figures = getD3Figures(data, report);
   const d3Current = d3CashFlow(data, report, d3Figures).current;
   const d3 = data.d3 ?? {};
-  const isD3 = data.auditTemplateType === 'D3';
-  // D3 shows current investments under investing; D2 counts them with the other current assets.
+  const isD3 = data.auditTemplateType === 'NFRS';
+  // NFRS shows current investments under investing; D2 counts them with the other current assets.
   const investmentsChange = d3Figures.investments.previous - d3Figures.investments.current;
 
   const nextFY = nextFiscalYear(data.client.currentFiscalYear);
@@ -132,6 +132,7 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
         openingBalance: closing,
         previousYearNetValue: closing,
         previousYearDepreciation: round2(calculateFixedAssetAmounts(asset).depreciation),
+        depreciationUpToLastYear: round2((asset.depreciationUpToLastYear || 0) + calculateFixedAssetAmounts(asset).depreciation),
         additionsFirstHalf: 0,
         additionsSecondHalf: 0,
         additionsThirdHalf: 0,
@@ -203,7 +204,7 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
       previousYearCapitalChange: round2(report.cashFlow.current.capitalChange),
       previousYearLoanChange: round2(report.cashFlow.current.loanChange),
       previousYearOpeningCash: round2(report.cashFlow.current.openingCash),
-      // The same year in the D3 layout.
+      // The same year in the NFRS layout.
       previousYearReceivablesChange: round2(d3Current.receivablesChange),
       previousYearInventoriesChange: round2(d3Current.inventoriesChange),
       previousYearPayablesChange: round2(d3Current.payablesChange),

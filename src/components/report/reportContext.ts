@@ -12,7 +12,7 @@ import { DaybookMonthData } from '../../types/audit';
 export interface ReportContext {
   data: AuditData;
   report: CalculatedReport;
-  currentFormat: 'D2' | 'D3';
+  currentFormat: 'D2' | 'NFRS';
   currentFY: string;
   prevFY: string;
   /** Previous year's Ashadh VAT balance, only once confirmed. */
