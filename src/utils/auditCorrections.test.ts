@@ -147,3 +147,19 @@ describe('depreciation up to last year', () => {
     expect(next.fixedAssets[0].depreciationUpToLastYear).toBeCloseTo(40_000 + 25_000, 2);
   });
 });
+
+describe('local transportation in cost of goods available', () => {
+  it('D2 adds it on top of purchases; NFRS treats it as part of total purchase', () => {
+    const d2 = makeBalancedAudit();
+    d2.trading.localTransportation = 5_000;
+    const withTransport = calculateAuditReport(d2);
+    d2.trading.localTransportation = 0;
+    const without = calculateAuditReport(d2);
+    expect(withTransport.costOfGoodsAvailableCurrent - without.costOfGoodsAvailableCurrent).toBeCloseTo(5_000, 2);
+
+    const nfrs = { ...makeBalancedAudit(), auditTemplateType: 'NFRS' as const };
+    nfrs.trading = { ...nfrs.trading, localTransportation: 5_000 };
+    const r = calculateAuditReport(nfrs);
+    expect(r.costOfGoodsAvailableCurrent).toBeCloseTo((nfrs.trading.openingStock || 0) + r.purchasesCurrent + (nfrs.trading.directWages || 0), 2);
+  });
+});

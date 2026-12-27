@@ -92,7 +92,14 @@ export function exportAuditToExcel(data: AuditData, report: CalculatedReport) {
     [''],
     ['Particulars (विवरण)', `F.Y. ${data.client.currentFiscalYear} (रु.)`, `F.Y. ${data.client.previousFiscalYear} (रु.)`],
     ['Opening Stock (सुरु मौज्दात)', data.trading.openingStock, data.trading.previousYearOpeningStock],
-    ['Add: Purchases during the year (वर्षको कुल खरिद)', report.purchasesCurrent, report.purchasesPrevious],
+    // NFRS: purchases include transport, so the purchase line is shown net of it (as in Note 3.4).
+    data.auditTemplateType === 'NFRS'
+      ? [
+          'Add: Purchase On VAT (वर्षको खरिद, ढुवानी बाहेक)',
+          report.purchasesCurrent - (data.trading.localTransportation || 0),
+          report.purchasesPrevious - (data.trading.previousYearLocalTransportation || 0),
+        ]
+      : ['Add: Purchases during the year (वर्षको कुल खरिद)', report.purchasesCurrent, report.purchasesPrevious],
     ['Add: Local Transportation & Freight Inwards (ढुवानी खर्च)', data.trading.localTransportation, data.trading.previousYearLocalTransportation],
     ['Add: Direct Wages & Labor (प्रत्यक्ष ज्याला)', data.trading.directWages, data.trading.previousYearDirectWages],
     ['Total Cost of Goods Available for Sale', report.costOfGoodsAvailableCurrent, report.costOfGoodsAvailablePrevious],

@@ -157,6 +157,19 @@ describe('NFRS statements', () => {
     }
     for (const id of ['3.13', '3.14', '3.15', '3.16', '3.17', '3.18']) expect(totalOf(id)).toBeCloseTo(byNote(income, id)!, 2);
     expect(totalOf('3.4')).toBe(report.cogsCurrent);
+    // Purchase On VAT is total purchase less local transportation (shown on its own line).
+    const note34 = notes.find((n) => n.id === '3.4')!.rows;
+    const p34 = note34.find((r) => r.label === 'Add: Purchase On VAT')!;
+    expect(p34.current).toBeCloseTo(report.purchasesCurrent - (data.trading.localTransportation || 0), 2);
+    expect(p34.previous).toBeCloseTo(report.purchasesPrevious - (data.trading.previousYearLocalTransportation || 0), 2);
+    // Cost of goods available = opening stock + purchase on VAT + local transportation (+ wages).
+    const v34 = (label: string, y: 'current' | 'previous' = 'current') => note34.find((r) => r.label === label)?.[y] ?? 0;
+    for (const y of ['current', 'previous'] as const) {
+      expect(v34('Opening Stock', y) + v34('Add: Purchase On VAT', y) + v34('Add: Local Transportation Charges', y) + v34('Add: Direct Wages', y)).toBeCloseTo(
+        v34('Cost of Goods Available', y),
+        2
+      );
+    }
   });
 });
 

@@ -1,7 +1,7 @@
 import { AuditData, CalculatedReport } from '../types/audit';
 import { BLANK_AUDIT_TEMPLATE } from '../data/sampleAudits';
 import { calculateAllDaybookMonths, getDefaultDaybookData, isDaybookEntryFilled } from './daybookCalculations';
-import { calculateFixedAssetAmounts } from './auditCalculations';
+import { calculateFixedAssetAmounts, transportAddedToCogs } from './auditCalculations';
 import { d3CashFlow, getD3Figures } from './d3Statements';
 import { fiscalYearEndBs, toAsciiDigits, todayBs } from './nepaliDate';
 
@@ -48,7 +48,7 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
   const purchasesUsed =
     report.costOfGoodsAvailableCurrent -
     (data.trading.openingStock || 0) -
-    (data.trading.localTransportation || 0) -
+    transportAddedToCogs(data, 'current') -
     (data.trading.directWages || 0);
 
   // Year-end VAT position incl. the outstanding payable (+ payable, − receivable), and the

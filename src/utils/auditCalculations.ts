@@ -140,6 +140,16 @@ export function taxSlabBands(taxableIncome: number, maritalStatus: 'individual' 
   });
 }
 
+/**
+ * Local transportation added on top of purchases in cost of goods available.
+ * NFRS: total purchase already includes it (Note 3.4 shows Purchase On VAT = total purchase − transport,
+ * then transport on its own line), so nothing is added again. D2: added on top, as before.
+ */
+export function transportAddedToCogs(data: AuditData, year: 'current' | 'previous'): number {
+  if (data.auditTemplateType === 'NFRS') return 0;
+  return (year === 'current' ? data.trading.localTransportation : data.trading.previousYearLocalTransportation) || 0;
+}
+
 export function calculateAuditReport(data: AuditData): CalculatedReport {
   // 1. VAT Reconciliation Totals
   const totalTaxableSalesVatRec = data.vatReconciliation.reduce((sum, m) => sum + (m.taxableSales || 0), 0);
@@ -209,7 +219,7 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const costOfGoodsAvailableCurrent =
     (data.trading.openingStock || 0) +
     currentPurchases +
-    (data.trading.localTransportation || 0) +
+    transportAddedToCogs(data, 'current') +
     (data.trading.directWages || 0);
 
   const cogsCurrent = costOfGoodsAvailableCurrent - (data.trading.closingStock || 0);
@@ -219,7 +229,7 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const costOfGoodsAvailablePrevious =
     (data.trading.previousYearOpeningStock || 0) +
     previousPurchases +
-    (data.trading.previousYearLocalTransportation || 0) +
+    transportAddedToCogs(data, 'previous') +
     (data.trading.previousYearDirectWages || 0);
 
   const cogsPrevious = costOfGoodsAvailablePrevious - (data.trading.previousYearClosingStock || 0);

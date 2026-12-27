@@ -481,7 +481,12 @@ export function d3Notes(data: AuditData, report: CalculatedReport, f: D3Figures)
       title: 'Goods Purchase, Consumption and Stock',
       rows: [
         line('Opening Stock', undefined, p(n(t.openingStock), n(t.previousYearOpeningStock))),
-        line('Add: Purchase On VAT', undefined, p(report.purchasesCurrent, report.purchasesPrevious)),
+        // Purchase on VAT is total purchase less the local transportation charges shown on the next line.
+        line(
+          'Add: Purchase On VAT',
+          undefined,
+          p(report.purchasesCurrent - n(t.localTransportation), report.purchasesPrevious - n(t.previousYearLocalTransportation))
+        ),
         line('Add: Local Transportation Charges', undefined, p(n(t.localTransportation), n(t.previousYearLocalTransportation))),
         ...(n(t.directWages) || n(t.previousYearDirectWages)
           ? [line('Add: Direct Wages', undefined, p(n(t.directWages), n(t.previousYearDirectWages)))]

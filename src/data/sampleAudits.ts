@@ -242,7 +242,7 @@ export const SAMPLE_D3_MICRO_ENTITY: AuditData = {
     openingStock: 3200000,
     previousYearOpeningStock: 2850000,
     purchases: 0,
-    previousYearPurchases: 18600000,
+    previousYearPurchases: 18810000, // includes local transportation (NFRS Note 3.4)
     localTransportation: 240000,
     previousYearLocalTransportation: 210000,
     directWages: 0,
@@ -345,7 +345,7 @@ export const SAMPLE_D3_MICRO_ENTITY: AuditData = {
     },
   ],
   currentAssets: {
-    cashAndBank: 1397500,
+    cashAndBank: 1637500,
     previousYearCashAndBank: 1170800,
     sundryDebtors: 5850000,
     previousYearSundryDebtors: 5460000,
