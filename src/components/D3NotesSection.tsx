@@ -11,6 +11,7 @@ interface D3NotesSectionProps {
   data: AuditData;
   report: CalculatedReport;
   onD3Change: (d3: D3Balances) => void;
+  onCurrentLiabilitiesChange: (currentLiabilities: AuditData['currentLiabilities']) => void;
   onAdminExpensesChange: (items: AdminExpenseItem[]) => void;
   onGoTo: (tab: AuditTab) => void;
   fontSize: FontSize;
@@ -22,7 +23,15 @@ type Pair = { current: number; previous: number };
  * The NFRS (NFRS for Micro Entities) entry step: shows where every NFRS statement line comes from,
  * takes the few balances only NFRS has a line for, and sorts expenses into Salary (3.18) / Administrative (3.17).
  */
-export const D3NotesSection: React.FC<D3NotesSectionProps> = ({ data, report, onD3Change, onAdminExpensesChange, onGoTo, fontSize }) => {
+export const D3NotesSection: React.FC<D3NotesSectionProps> = ({
+  data,
+  report,
+  onD3Change,
+  onCurrentLiabilitiesChange,
+  onAdminExpensesChange,
+  onGoTo,
+  fontSize,
+}) => {
   const { labelSize, inputSize } = uiScale(fontSize);
   const d3 = data.d3 ?? {};
   const f = getD3Figures(data, report);
@@ -51,12 +60,30 @@ export const D3NotesSection: React.FC<D3NotesSectionProps> = ({ data, report, on
     { label: 'Reserves', note: '3.8', value: f.reserves, tab: 'balanceSheet' },
     { label: 'Loans & Borrowings (non-current)', note: '3.9', value: f.nonCurrentLoans, tab: 'balanceSheet' },
     { label: 'Trade & Other Payables', note: '3.11', value: f.tradeAndOtherPayables, tab: 'balanceSheet' },
-    { label: 'Loans & Borrowings (current: overdraft)', note: '3.10', value: f.shortTermLoans, tab: 'balanceSheet' },
+    { label: 'Loans & Borrowings (current: short-term and demand loan)', note: '3.10', value: f.shortTermLoans, tab: 'balanceSheet' },
     { label: 'Income Tax Liabilities', note: '3.12', value: f.incomeTax, tab: 'tax' },
     { label: 'Sales (Direct Income)', note: '3.13', value: f.revenue, tab: 'trading' },
     { label: 'Other Income (interest and other)', note: '3.14', value: { current: f.interestIncome.current + f.otherIncome.current, previous: f.interestIncome.previous + f.otherIncome.previous }, tab: 'expenses' },
     { label: 'Direct Expenses (cost of goods sold)', note: '3.15', value: f.materialConsumed, tab: 'trading' },
     { label: 'Interest Expenses', note: '3.16', value: f.interestExpenses, tab: 'expenses' },
+  ];
+
+  // Notes 3.10 and 3.11, every heading with both years. Same figures as the Balance Sheet and Previous Year steps.
+  type LiabilityKey = keyof AuditData['currentLiabilities'];
+  const cl = data.currentLiabilities;
+  const setLiability = (key: LiabilityKey) => (v: number) => onCurrentLiabilitiesChange({ ...cl, [key]: v });
+  const loanAndPayableRows: { note: string; label: string; current: LiabilityKey; previous: LiabilityKey }[] = [
+    { note: '3.10', label: 'Bank (Short Term Loan)', current: 'shortTermLoan', previous: 'previousYearShortTermLoan' },
+    { note: '3.10', label: 'Demand Loan', current: 'demandLoan', previous: 'previousYearDemandLoan' },
+    { note: '3.11', label: 'Salary TDS Payable', current: 'salaryTdsPayable', previous: 'previousYearSalaryTdsPayable' },
+    { note: '3.11', label: 'TDS on Transportation', current: 'tdsOnTransportationPayable', previous: 'previousYearTdsOnTransportationPayable' },
+    { note: '3.11', label: 'Proprietor A/C', current: 'otherPayables', previous: 'previousYearOtherPayables' },
+    { note: '3.11', label: 'House Rent TDS Payable', current: 'tdsOnHouseRentPayable', previous: 'previousYearTdsOnHouseRentPayable' },
+    { note: '3.11', label: 'Audit Fee Payable', current: 'auditFeePayable', previous: 'previousYearAuditFeePayable' },
+    { note: '3.11', label: 'Audit Fee TDS Payable', current: 'tdsOnAuditFeePayable', previous: 'previousYearTdsOnAuditFeePayable' },
+    { note: '3.11', label: 'Interest Payable', current: 'interestPayable', previous: 'previousYearInterestPayable' },
+    { note: '3.11', label: 'Bank Over Draft', current: 'bankOverdraft', previous: 'previousYearBankOverdraft' },
+    { note: '3.11', label: 'Sundry Creditor (Trade Payable)', current: 'sundryCreditors', previous: 'previousYearSundryCreditors' },
   ];
 
   const setCategory = (id: string, category: 'employee' | 'other') =>
@@ -126,6 +153,45 @@ export const D3NotesSection: React.FC<D3NotesSectionProps> = ({ data, report, on
                   <td className="py-2 pl-2">{amountInput(`d3-${b.previous}`, `${b.label}, F.Y. ${prevFY}`, d3[b.previous], set(b.previous))}</td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {card(
+        'Notes 3.10 and 3.11: loans and payables',
+        `Every heading of Note 3.10 (Loans and Borrowings, current) and Note 3.11 (Trade and Other Payables), F.Y. ${currentFY} and F.Y. ${prevFY}. These are the same figures as on the Balance Sheet and Previous Year steps.`,
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead>
+              <tr className="border-b border-[#e3e8e2] text-left text-xs text-[#7b8982]">
+                <th scope="col" className="py-2 pr-3 font-medium">Note / heading</th>
+                <th scope="col" className="py-2 px-2 font-medium w-56">F.Y. {currentFY}</th>
+                <th scope="col" className="py-2 pl-2 font-medium w-56">F.Y. {prevFY}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loanAndPayableRows.map((r) => (
+                <tr key={r.current} className="border-b border-[#f0f3ef]">
+                  <th scope="row" className={`py-2 pr-3 text-left font-normal text-[#18382e] ${labelSize}`}>
+                    <span className="text-[#7b8982]">{r.note}</span> <span className="font-semibold">{r.label}</span>
+                  </th>
+                  <td className="py-2 px-2">
+                    {amountInput(`nfrs-${r.current}`, `${r.label}, F.Y. ${currentFY}`, cl[r.current] as number | undefined, setLiability(r.current))}
+                  </td>
+                  <td className="py-2 pl-2">
+                    {amountInput(`nfrs-${r.previous}`, `${r.label}, F.Y. ${prevFY}`, cl[r.previous] as number | undefined, setLiability(r.previous))}
+                  </td>
+                </tr>
+              ))}
+              <tr>
+                <th scope="row" className={`py-2 pr-3 text-left font-normal text-[#18382e] ${labelSize}`}>
+                  <span className="text-[#7b8982]">3.11</span> <span className="font-semibold">VAT Payable</span>
+                  <span className="block text-xs text-[#7b8982]">From the VAT Rec step</span>
+                </th>
+                <td className="py-2 px-2 font-mono text-[#18352d]">रु. {formatNPR(report.vatPayableCurrent)}</td>
+                <td className="py-2 pl-2 font-mono text-[#18352d]">रु. {formatNPR(report.vatPayablePrevious)}</td>
+              </tr>
             </tbody>
           </table>
         </div>

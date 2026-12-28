@@ -508,6 +508,7 @@ useEffect(() => {
           data={data}
           report={report}
           onD3Change={(d3) => setData((prev) => ({ ...prev, d3 }))}
+          onCurrentLiabilitiesChange={handleCurrentLiabilitiesChange}
           onAdminExpensesChange={handleAdminExpensesChange}
           onGoTo={openTab}
           fontSize={fontSize}

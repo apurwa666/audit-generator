@@ -46,7 +46,14 @@ export const PreviousYearSection: React.FC<PreviousYearSectionProps> = ({ data, 
   const prev = (key: keyof typeof previousYear) => (v: number) => onChange({ previousYear: { ...previousYear, [key]: v } });
 
   const profitAndLoss: FieldDef[] = [
-    { id: 'py-sales', label: 'Sales (बिक्री)', value: data.trading.previousYearSales, set: trading('previousYearSales') },
+    { id: 'py-sales', label: 'Sales (बिक्री)', value: data.trading.previousYearSales, set: trading('previousYearSales'), hint: 'Total sales, including non-VAT sales' },
+    {
+      id: 'py-non-vat-sales',
+      label: 'Non-VAT Sales (भ्याट नलाग्ने बिक्री)',
+      value: data.trading.previousYearVatFreeSales,
+      set: trading('previousYearVatFreeSales'),
+      hint: 'Part of Sales above; shown on its own line in NFRS Note 3.13',
+    },
     { id: 'py-opening-stock', label: 'Opening Stock (सुरु मौज्दात)', value: data.trading.previousYearOpeningStock, set: trading('previousYearOpeningStock') },
     { id: 'py-purchases', label: 'Purchases (खरिद)', value: data.trading.previousYearPurchases, set: trading('previousYearPurchases') },
     { id: 'py-transport', label: 'Local Transportation (ढुवानी)', value: data.trading.previousYearLocalTransportation, set: trading('previousYearLocalTransportation') },
@@ -99,6 +106,8 @@ export const PreviousYearSection: React.FC<PreviousYearSectionProps> = ({ data, 
   const liabilityFields: FieldDef[] = [
     { id: 'py-creditors', label: 'Sundry Creditors (साहु)', value: data.currentLiabilities.previousYearSundryCreditors, set: liabilities('previousYearSundryCreditors') },
     { id: 'py-overdraft', label: 'Bank Overdraft (ओभरड्राफ्ट)', value: data.currentLiabilities.previousYearBankOverdraft, set: liabilities('previousYearBankOverdraft') },
+    { id: 'py-short-term-loan', label: 'Short-Term Loan (अल्पकालीन ऋण)', value: data.currentLiabilities.previousYearShortTermLoan, set: liabilities('previousYearShortTermLoan') },
+    { id: 'py-demand-loan', label: 'Demand Loan (माग कर्जा)', value: data.currentLiabilities.previousYearDemandLoan, set: liabilities('previousYearDemandLoan') },
     { id: 'py-audit-fee', label: 'Audit Fee Payable (लेखापरीक्षण शुल्क)', value: data.currentLiabilities.previousYearAuditFeePayable, set: liabilities('previousYearAuditFeePayable') },
     { id: 'py-tds-audit', label: 'TDS on Audit Fee', value: data.currentLiabilities.previousYearTdsOnAuditFeePayable, set: liabilities('previousYearTdsOnAuditFeePayable') },
     { id: 'py-tds-rent', label: 'TDS on House Rent', value: data.currentLiabilities.previousYearTdsOnHouseRentPayable, set: liabilities('previousYearTdsOnHouseRentPayable') },

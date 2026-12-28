@@ -154,9 +154,23 @@ export const SchedulesPage: React.FC<ReportPageProps> = ({ data, report, asAtDat
                 </tr>
                 {((data.currentLiabilities.bankOverdraft || 0) !== 0 || (data.currentLiabilities.previousYearBankOverdraft || 0) !== 0) && (
                   <tr>
-                    <td className="py-1 px-3 border-r border-slate-700 font-sans">Bank Overdraft / Short-Term Loan</td>
+                    <td className="py-1 px-3 border-r border-slate-700 font-sans">Bank Overdraft</td>
                     <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentLiabilities.bankOverdraft)}</td>
                     <td className="py-1 px-3 text-right">{formatNPR(data.currentLiabilities.previousYearBankOverdraft)}</td>
+                  </tr>
+                )}
+                {((data.currentLiabilities.shortTermLoan || 0) !== 0 || (data.currentLiabilities.previousYearShortTermLoan || 0) !== 0) && (
+                  <tr>
+                    <td className="py-1 px-3 border-r border-slate-700 font-sans">Short-Term Loan (अल्पकालीन ऋण)</td>
+                    <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentLiabilities.shortTermLoan)}</td>
+                    <td className="py-1 px-3 text-right">{formatNPR(data.currentLiabilities.previousYearShortTermLoan)}</td>
+                  </tr>
+                )}
+                {((data.currentLiabilities.demandLoan || 0) !== 0 || (data.currentLiabilities.previousYearDemandLoan || 0) !== 0) && (
+                  <tr>
+                    <td className="py-1 px-3 border-r border-slate-700 font-sans">Demand Loan (माग कर्जा)</td>
+                    <td className="py-1 px-3 text-right border-r border-slate-700">{formatNPR(data.currentLiabilities.demandLoan)}</td>
+                    <td className="py-1 px-3 text-right">{formatNPR(data.currentLiabilities.previousYearDemandLoan)}</td>
                   </tr>
                 )}
                 {((data.currentLiabilities.auditFeePayable || 0) !== 0 || (data.currentLiabilities.previousYearAuditFeePayable || 0) !== 0) && (

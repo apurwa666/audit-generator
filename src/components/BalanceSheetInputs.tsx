@@ -262,7 +262,7 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
 
               <div>
                 <label htmlFor="bsi-currentLiabilities-bankOverdraft" className={`block text-slate-700 mb-1 ${labelSize}`}>
-                  Bank Overdraft / Short-Term Loan (ओभरड्राफ्ट)
+                  Bank Overdraft (ओभरड्राफ्ट)
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
@@ -271,6 +271,42 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                     onValueChange={(v) => onCurrentLiabilitiesChange({
                         ...data.currentLiabilities,
                         bankOverdraft: v,
+                      })}
+                    placeholder="0.00"
+                    className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="bsi-currentLiabilities-shortTermLoan" className={`block text-slate-700 mb-1 ${labelSize}`}>
+                  Short-Term Loan (अल्पकालीन ऋण)
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <NumberInput id="bsi-currentLiabilities-shortTermLoan"
+                    value={data.currentLiabilities.shortTermLoan}
+                    onValueChange={(v) => onCurrentLiabilitiesChange({
+                        ...data.currentLiabilities,
+                        shortTermLoan: v,
+                      })}
+                    placeholder="0.00"
+                    className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="bsi-currentLiabilities-demandLoan" className={`block text-slate-700 mb-1 ${labelSize}`}>
+                  Demand Loan (माग कर्जा)
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <NumberInput id="bsi-currentLiabilities-demandLoan"
+                    value={data.currentLiabilities.demandLoan}
+                    onValueChange={(v) => onCurrentLiabilitiesChange({
+                        ...data.currentLiabilities,
+                        demandLoan: v,
                       })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
@@ -307,6 +343,60 @@ export const BalanceSheetInputs: React.FC<BalanceSheetInputsProps> = ({
                     onValueChange={(v) => onCurrentLiabilitiesChange({
                         ...data.currentLiabilities,
                         tdsOnAuditFeePayable: v,
+                      })}
+                    placeholder="0.00"
+                    className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="bsi-currentLiabilities-salaryTdsPayable" className={`block text-slate-700 mb-1 ${labelSize}`}>
+                  Salary TDS Payable (तलब TDS)
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <NumberInput id="bsi-currentLiabilities-salaryTdsPayable"
+                    value={data.currentLiabilities.salaryTdsPayable}
+                    onValueChange={(v) => onCurrentLiabilitiesChange({
+                        ...data.currentLiabilities,
+                        salaryTdsPayable: v,
+                      })}
+                    placeholder="0.00"
+                    className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="bsi-currentLiabilities-tdsOnTransportationPayable" className={`block text-slate-700 mb-1 ${labelSize}`}>
+                  TDS on Transportation (ढुवानी TDS)
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <NumberInput id="bsi-currentLiabilities-tdsOnTransportationPayable"
+                    value={data.currentLiabilities.tdsOnTransportationPayable}
+                    onValueChange={(v) => onCurrentLiabilitiesChange({
+                        ...data.currentLiabilities,
+                        tdsOnTransportationPayable: v,
+                      })}
+                    placeholder="0.00"
+                    className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="bsi-currentLiabilities-tdsOnHouseRentPayable" className={`block text-slate-700 mb-1 ${labelSize}`}>
+                  House Rent TDS Payable (घरभाडा TDS)
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">रु.</span>
+                  <NumberInput id="bsi-currentLiabilities-tdsOnHouseRentPayable"
+                    value={data.currentLiabilities.tdsOnHouseRentPayable}
+                    onValueChange={(v) => onCurrentLiabilitiesChange({
+                        ...data.currentLiabilities,
+                        tdsOnHouseRentPayable: v,
                       })}
                     placeholder="0.00"
                     className={`w-full pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 ${inputSize}`}

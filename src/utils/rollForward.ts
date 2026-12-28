@@ -98,6 +98,10 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
       ...data.trading,
       sales: 0,
       previousYearSales: round2(salesUsed),
+      // Non-VAT sales as Note 3.13 showed them this year (from the VAT Rec when its totals were used).
+      previousYearVatFreeSales: round2(
+        data.trading.useVatRegisterTotals && report.salesCurrent !== (data.trading.sales || 0) ? report.totalVatFreeSalesVatRec : 0
+      ),
       vatFreeSales: 0,
       openingStock: data.trading.closingStock || 0,
       previousYearOpeningStock: data.trading.openingStock || 0,
@@ -160,6 +164,10 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
       previousYearSundryCreditors: data.currentLiabilities.sundryCreditors || 0,
       bankOverdraft: 0,
       previousYearBankOverdraft: data.currentLiabilities.bankOverdraft || 0,
+      demandLoan: 0,
+      previousYearDemandLoan: data.currentLiabilities.demandLoan || 0,
+      shortTermLoan: 0,
+      previousYearShortTermLoan: data.currentLiabilities.shortTermLoan || 0,
       auditFeePayable: 0,
       previousYearAuditFeePayable: data.currentLiabilities.auditFeePayable || 0,
       tdsOnAuditFeePayable: 0,

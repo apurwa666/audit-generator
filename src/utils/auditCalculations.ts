@@ -354,6 +354,8 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const totalCurrentLiabilitiesCurrent =
     (data.currentLiabilities.sundryCreditors || 0) +
     (data.currentLiabilities.bankOverdraft || 0) +
+    (data.currentLiabilities.demandLoan || 0) +
+    (data.currentLiabilities.shortTermLoan || 0) +
     (data.currentLiabilities.auditFeePayable || 0) +
     (data.currentLiabilities.tdsOnAuditFeePayable || 0) +
     (data.currentLiabilities.tdsOnHouseRentPayable || 0) +
@@ -369,6 +371,8 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   const totalCurrentLiabilitiesPrevious =
     (data.currentLiabilities.previousYearSundryCreditors || 0) +
     (data.currentLiabilities.previousYearBankOverdraft || 0) +
+    (data.currentLiabilities.previousYearDemandLoan || 0) +
+    (data.currentLiabilities.previousYearShortTermLoan || 0) +
     (data.currentLiabilities.previousYearAuditFeePayable || 0) +
     (data.currentLiabilities.previousYearTdsOnAuditFeePayable || 0) +
     (data.currentLiabilities.previousYearTdsOnHouseRentPayable || 0) +
@@ -437,7 +441,7 @@ export function calculateAuditReport(data: AuditData): CalculatedReport {
   // 13. Cash Flow Statement Calculation (indirect method)
   // This year comes from the balance sheet; the previous year's changes are typed on the Cash Flow tab.
   // Cash is left out of the current-assets change, and the tax provision out of the liabilities change
-  // (tax is shown as "Tax Paid"). The bank overdraft stays in the liabilities change.
+  // (tax is shown as "Tax Paid"). The overdraft, short-term loan and demand loan stay in the liabilities change.
   const cf = data.cashFlowInputs ?? {};
   const totalFixedAssetAdditions = data.fixedAssets.reduce((sum, asset) => sum + getFixedAssetAdditions(asset), 0);
   const totalFixedAssetDisposals = data.fixedAssets.reduce((sum, a) => sum + (a.disposalsDuringYear || 0), 0);

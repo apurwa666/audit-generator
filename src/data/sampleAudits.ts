@@ -360,8 +360,10 @@ export const SAMPLE_D3_MICRO_ENTITY: AuditData = {
   currentLiabilities: {
     sundryCreditors: 3120000,
     previousYearSundryCreditors: 2780000,
-    bankOverdraft: 1800000,
-    previousYearBankOverdraft: 2000000,
+    bankOverdraft: 0,
+    previousYearBankOverdraft: 0,
+    shortTermLoan: 1800000,
+    previousYearShortTermLoan: 2000000,
     auditFeePayable: 34000,
     previousYearAuditFeePayable: 29750,
     tdsOnAuditFeePayable: 6000,

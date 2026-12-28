@@ -288,6 +288,19 @@ export function runAuditChecks(data: AuditData, report: CalculatedReport): Audit
     }
   });
 
+  // Last year's non-VAT sales are part of last year's sales, so they cannot be more than them.
+  const previousNonVat = data.trading.previousYearVatFreeSales || 0;
+  if (previousNonVat - (data.trading.previousYearSales || 0) >= TOLERANCE) {
+    add({
+      id: 'previous-non-vat-exceeds-sales',
+      ok: false,
+      severity: 'error',
+      title: 'गत वर्षको भ्याट नलाग्ने बिक्री कुल बिक्रीभन्दा बढी (Previous year non-VAT sales more than sales)',
+      detail: `Non-VAT sales ${rs(previousNonVat)} are more than last year's total sales ${rs(data.trading.previousYearSales)}. Non-VAT sales are part of total sales; check both figures.`,
+      tab: 'previousYear',
+    });
+  }
+
   return checks;
 }
 

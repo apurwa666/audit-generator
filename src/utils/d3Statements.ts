@@ -104,8 +104,7 @@ export function getD3Figures(data: AuditData, report: CalculatedReport) {
     ['Audit Fee Payable', n(cl.auditFeePayable), n(cl.previousYearAuditFeePayable)],
     ['Audit Fee TDS Payable', n(cl.tdsOnAuditFeePayable), n(cl.previousYearTdsOnAuditFeePayable)],
     ['Interest Payable', n(cl.interestPayable), n(cl.previousYearInterestPayable)],
-    // The overdraft is shown in Note 3.10 (Loans and Borrowings); the line stays, as in the sample.
-    ['Bank Over Draft', 0, 0],
+    ['Bank Over Draft', n(cl.bankOverdraft), n(cl.previousYearBankOverdraft)],
     ...((report.vatPayableCurrent || report.vatPayablePrevious ? [['VAT Payable', report.vatPayableCurrent, report.vatPayablePrevious]] : []) as [string, number, number][]),
   ];
   const otherPayablesCurrent = otherPayableLines.reduce((s, l) => s + l[1], 0);
@@ -142,7 +141,10 @@ export function getD3Figures(data: AuditData, report: CalculatedReport) {
       previous: n(cl.previousYearSundryCreditors) + otherPayablesPrevious,
     },
     otherPayables: { current: otherPayablesCurrent, previous: otherPayablesPrevious },
-    shortTermLoans: { current: n(cl.bankOverdraft), previous: n(cl.previousYearBankOverdraft) },
+    // Note 3.10: bank short-term loan plus demand loan. (The overdraft is in Note 3.11.)
+    bankShortTermLoan: { current: n(cl.shortTermLoan), previous: n(cl.previousYearShortTermLoan) },
+    demandLoan: { current: n(cl.demandLoan), previous: n(cl.previousYearDemandLoan) },
+    shortTermLoans: { current: n(cl.shortTermLoan) + n(cl.demandLoan), previous: n(cl.previousYearShortTermLoan) + n(cl.previousYearDemandLoan) },
     incomeTax: { current: report.calculatedTaxLiabilityCurrent, previous: report.calculatedTaxLiabilityPrevious },
     employeeBenefitsPayable: { current: n(d3.employeeBenefitsPayable), previous: n(d3.previousYearEmployeeBenefitsPayable) },
     currentProvisions: { current: n(d3.currentProvisions), previous: n(d3.previousYearCurrentProvisions) },
@@ -461,6 +463,8 @@ export function d3Notes(data: AuditData, report: CalculatedReport, f: D3Figures)
   const costAvailable = p(report.costOfGoodsAvailableCurrent, report.costOfGoodsAvailablePrevious);
   const fromVatRec = t.useVatRegisterTotals && report.salesCurrent !== n(t.sales);
   const nonVatSales = fromVatRec ? report.totalVatFreeSalesVatRec : 0;
+  // Last year's non-VAT sales are typed (Previous Year step) and are part of last year's sales.
+  const previousNonVatSales = n(t.previousYearVatFreeSales);
   const otherReceivables = p(
     n(ca.advanceIncomeTax) + n(ca.loansAndAdvances) + report.vatReceivableCurrent,
     n(ca.previousYearAdvanceIncomeTax) + n(ca.previousYearLoansAndAdvances) + n(ca.previousYearVatReceivable)
@@ -544,7 +548,7 @@ export function d3Notes(data: AuditData, report: CalculatedReport, f: D3Figures)
     {
       id: '3.10',
       title: 'Current Liabilities: Loans and Borrowings',
-      rows: [line('Bank (Short Term Loan)', undefined, f.shortTermLoans), line('Demand Loan', undefined, p(0, 0)), total(f.shortTermLoans)],
+      rows: [line('Bank (Short Term Loan)', undefined, f.bankShortTermLoan), line('Demand Loan', undefined, f.demandLoan), total(f.shortTermLoans)],
     },
     {
       id: '3.11',
@@ -562,8 +566,8 @@ export function d3Notes(data: AuditData, report: CalculatedReport, f: D3Figures)
       id: '3.13',
       title: 'Sales',
       rows: [
-        line('Sales', undefined, p(f.revenue.current - nonVatSales, f.revenue.previous)),
-        line('Non VAT Sales', undefined, p(nonVatSales, 0)),
+        line('Sales', undefined, p(f.revenue.current - nonVatSales, f.revenue.previous - previousNonVatSales)),
+        line('Non VAT Sales', undefined, p(nonVatSales, previousNonVatSales)),
         total(f.revenue),
       ],
     },

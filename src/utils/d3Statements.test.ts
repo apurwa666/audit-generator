@@ -34,7 +34,7 @@ function makeD3Audit(): AuditData {
   data.capital = { ...data.capital, previousYearCapital: 510_000 }; // the software was there last year too
   data.d3 = { currentInvestments: 20_000, employeeBenefitsPayable: 5_000, currentProvisions: 3_000 };
   data.finance = { ...data.finance, interestOnLoan: 4_000, bankCharges: 1_000 };
-  data.currentLiabilities = { ...data.currentLiabilities, bankOverdraft: 30_000 };
+  data.currentLiabilities = { ...data.currentLiabilities, shortTermLoan: 30_000, bankOverdraft: 12_000 };
   // Balance it: profit falls by interest + charges (5,000) and rises by software net of amortisation;
   // cash takes the difference.
   const r = calculateAuditReport(data);
@@ -53,8 +53,8 @@ describe('NFRS statements', () => {
     expect(row(sofp, 'Investments').current).toBe(20_000);
     expect(row(sofp, 'Loans and Borrowings').note).toBe('3.9'); // non-current
     expect(row(sofp, 'Loans and Borrowings').current).toBe(0);
-    expect(sofp.filter((r) => r.label === 'Loans and Borrowings')[1].current).toBe(30_000); // current: overdraft
-    expect(row(sofp, 'Trade and Other Payables').current).toBe(80_000);
+    expect(sofp.filter((r) => r.label === 'Loans and Borrowings')[1].current).toBe(30_000); // current: short-term loan (Note 3.10)
+    expect(row(sofp, 'Trade and Other Payables').current).toBe(92_000); // includes the 12,000 bank overdraft (Note 3.11)
     expect(row(sofp, 'Employee Benefits').note).toBe('3.22'); // optional lines appear when used
     expect(sofp.some((r) => r.label === 'Investment Property')).toBe(false);
   });
@@ -203,5 +203,75 @@ describe('NFRS sample audit', () => {
     expect(report.cashFlow.current.isReconciled && report.cashFlow.previous.isReconciled).toBe(true);
     const failing = runAuditChecks(data, report).filter((c) => !c.ok).map((c) => c.id);
     expect(failing).toEqual([]);
+  });
+});
+
+describe('demand loan', () => {
+  it('shows on its own line in Note 3.10 and is part of current loans, the balance and the cash flow', () => {
+    const data = makeD3Audit();
+    const before = build(data);
+    // Borrowed this year as a demand loan and paid into the bank; last year's demand loan is typed too.
+    data.currentLiabilities = { ...data.currentLiabilities, demandLoan: 50_000, previousYearDemandLoan: 20_000 };
+    data.currentAssets = { ...data.currentAssets, cashAndBank: (data.currentAssets.cashAndBank || 0) + 50_000, previousYearCashAndBank: (data.currentAssets.previousYearCashAndBank || 0) + 20_000 };
+    const { report, f, sofp, cf } = build(data);
+    const notes = d3Notes(data, report, f);
+    const n310 = notes.find((n) => n.id === '3.10')!.rows;
+    const at = (label: string) => n310.find((r) => r.label === label)!;
+    expect(at('Demand Loan').current).toBe(50_000);
+    expect(at('Demand Loan').previous).toBe(20_000);
+    expect(at('Bank (Short Term Loan)').current).toBe(data.currentLiabilities.shortTermLoan);
+    expect(n310.at(-1)!.current).toBe((data.currentLiabilities.shortTermLoan || 0) + 50_000);
+    expect(sofp.find((r) => r.note === '3.10')!.current).toBe(n310.at(-1)!.current);
+    expect(report.totalCurrentLiabilitiesCurrent - before.report.totalCurrentLiabilitiesCurrent).toBeCloseTo(50_000, 2);
+    expect(report.isBalancedCurrent).toBe(before.report.isBalancedCurrent);
+    expect(report.isBalancedPrevious).toBe(before.report.isBalancedPrevious);
+    expect(cf.current.shortTermBorrowings - before.cf.current.shortTermBorrowings).toBeCloseTo(30_000, 2);
+    expect(cf.current.isReconciled).toBe(before.cf.current.isReconciled);
+  });
+});
+
+describe('previous year non-VAT sales', () => {
+  it('splits last year sales in Note 3.13 without changing the total', () => {
+    const data = makeD3Audit();
+    const before = build(data);
+    data.trading = { ...data.trading, previousYearVatFreeSales: 40_000 };
+    const { report, f } = build(data);
+    const n313 = d3Notes(data, report, f).find((n) => n.id === '3.13')!.rows;
+    const at = (label: string) => n313.find((r) => r.label === label)!;
+    expect(at('Non VAT Sales').previous).toBe(40_000);
+    expect(at('Sales').previous).toBeCloseTo(f.revenue.previous - 40_000, 2);
+    expect(n313.at(-1)!.previous).toBeCloseTo(before.f.revenue.previous, 2);
+    expect(report.profitBeforeTaxPrevious).toBeCloseTo(before.report.profitBeforeTaxPrevious, 2);
+  });
+
+  it('flags non-VAT sales above total sales', async () => {
+    const { runAuditChecks } = await import('./auditChecks');
+    const data = makeD3Audit();
+    data.trading = { ...data.trading, previousYearVatFreeSales: (data.trading.previousYearSales || 0) + 1_000 };
+    const failing = runAuditChecks(data, calculateAuditReport(data)).filter((c) => !c.ok).map((c) => c.id);
+    expect(failing).toContain('previous-non-vat-exceeds-sales');
+  });
+});
+
+describe('bank overdraft and short-term loan', () => {
+  it('puts the overdraft in Note 3.11 and the short-term loan in Note 3.10', () => {
+    const data = makeD3Audit();
+    const { report, f, sofp } = build(data);
+    const notes = d3Notes(data, report, f);
+    const n310 = notes.find((n) => n.id === '3.10')!.rows;
+    const n311 = notes.find((n) => n.id === '3.11')!.rows;
+    expect(n310.find((r) => r.label === 'Bank (Short Term Loan)')!.current).toBe(30_000);
+    expect(n311.find((r) => r.label === 'Bank Over Draft')!.current).toBe(12_000);
+    expect(n311.at(-1)!.current).toBeCloseTo(sofp.find((r) => r.note === '3.11')!.current!, 2);
+    expect(report.isBalancedCurrent).toBe(true);
+  });
+
+  it('enters current-year Salary, Transportation and House Rent TDS in Note 3.11', () => {
+    const data = makeD3Audit();
+    data.currentLiabilities = { ...data.currentLiabilities, salaryTdsPayable: 1_100, tdsOnTransportationPayable: 220, tdsOnHouseRentPayable: 330 };
+    const { report, f } = build(data);
+    const n311 = d3Notes(data, report, f).find((n) => n.id === '3.11')!.rows;
+    const at = (label: string) => n311.find((r) => r.label === label)!.current;
+    expect([at('Salary TDS Payable'), at('TDS on Transportation'), at('House Rent TDS Payable')]).toEqual([1_100, 220, 330]);
   });
 });

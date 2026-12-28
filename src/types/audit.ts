@@ -160,6 +160,8 @@ export interface AuditData {
     sales: number; // बिक्री आम्दानी (यदि भ्याटबाट सिधै नल्याएमा)
     previousYearSales: number;
     vatFreeSales: number;
+    /** Last year's non-VAT sales: part of previousYearSales, shown on its own line in NFRS Note 3.13. */
+    previousYearVatFreeSales?: number;
     openingStock: number; // सुरु मौज्दात
     previousYearOpeningStock: number;
     purchases: number; // वर्षभरिको खरिद
@@ -215,8 +217,12 @@ export interface AuditData {
   currentLiabilities: {
     sundryCreditors: number; // साहुहरु (Suppliers)
     previousYearSundryCreditors: number;
-    bankOverdraft: number; // बैंक ओभरड्राफ्ट / अल्पकालीन ऋण
+    bankOverdraft: number; // बैंक ओभरड्राफ्ट (NFRS Note 3.11 "Bank Over Draft")
     previousYearBankOverdraft: number;
+    shortTermLoan?: number; // बैंक अल्पकालीन ऋण (NFRS Note 3.10 "Bank (Short Term Loan)")
+    previousYearShortTermLoan?: number;
+    demandLoan?: number; // माग कर्जा (Demand Loan), current liability
+    previousYearDemandLoan?: number;
     auditFeePayable: number; // तिर्नुपर्ने लेखापरीक्षण शुल्क
     previousYearAuditFeePayable: number;
     tdsOnAuditFeePayable: number; // लेखापरीक्षण शुल्कमा TDS
