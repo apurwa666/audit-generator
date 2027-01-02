@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculateAuditReport } from './auditCalculations';
-import { d3CashFlow, d3CashFlowRows, d3EquityRows, d3FinancialPositionRows, d3IncomeRows, d3Notes, getD3Figures } from './d3Statements';
+import { d3CashFlow, d3CashFlowRows, d3EquityRows, d3FinancialPositionRows, d3IncomeRows, d3Notes, getD3Figures, NFRS_DEPRECIATION_RATES } from './d3Statements';
 import { makeBalancedAudit } from '../test/auditFixture';
 import { AuditData } from '../types/audit';
 
@@ -9,6 +9,7 @@ const build = (data: AuditData) => {
   const f = getD3Figures(data, report);
   return { report, f, sofp: d3FinancialPositionRows(f), income: d3IncomeRows(f, report), cf: d3CashFlow(data, report, f) };
 };
+const f0 = (data: AuditData) => getD3Figures(data, calculateAuditReport(data));
 const row = (rows: { label: string; note?: string; current?: number; previous?: number }[], label: string) => {
   const r = rows.find((x) => x.label === label);
   if (!r) throw new Error(`no row ${label}`);
@@ -79,7 +80,13 @@ describe('NFRS statements', () => {
     expect(cf.current.amortisation).toBe(2_000);
     expect(cf.current.interestExpense + cf.current.interestPaid).toBe(0);
     expect(cf.current.shortTermBorrowings).toBe(30_000);
-    expect(cf.current.investmentsLoansDeposits).toBe(-20_000); // investments bought
+    // As in the NFRS cash flow sheet: current investments sit in the current-assets change,
+    // current loans in the current-liabilities change, and last year's tax liability is the tax paid.
+    expect(cf.current.investmentsLoansDeposits).toBe(0);
+    expect(cf.current.receivablesChange).toBe(f0(data).receivables.previous - f0(data).receivables.current - 20_000);
+    expect(cf.current.incomeTaxPaid).toBe(-f0(data).incomeTax.previous);
+    expect(cf.current.operating - cf.current.cashGenerated).toBeCloseTo(cf.current.shortTermBorrowings + cf.current.interestPaid + cf.current.incomeTaxPaid, 2);
+    expect(cf.current.financing).toBe(cf.current.equityIssued + cf.current.nonCurrentBorrowings + cf.current.dividendsPaid);
     expect(cf.current.saleOfPpe).toBe(0);
     expect(cf.current.provisionsChange).toBe(8_000);
     expect(cf.current.dividendsPaid).toBe(-50_000);
@@ -115,9 +122,15 @@ describe('NFRS statements', () => {
     };
     expect(sumBetween('1. Profit/(Loss) Before Income Tax', rows.indexOf(subtotals[0]))).toBeCloseTo(subtotals[0].current!, 2);
     expect(subtotals[0].current! + subtotals[1].current!).toBeCloseTo(val('Net Cash Flow From Operational Activities (1+2)'), 2);
-    const investingLines = ['Interest Income after TDS', 'Sales of Fixed Assets', 'Purchase of Fixed Assets', 'Increase or Decrease in Loan or Deposits', 'Tax Paid'];
+    expect(sumBetween('Increase / Decrease in Current Assets', rows.indexOf(subtotals[1]))).toBeCloseTo(subtotals[1].current!, 2);
+    const investingLines = ['Interest Income after TDS', 'Sales of Fixed Assets', 'Purchase of Fixed Assets', 'Increase or Decrease in Loan or Deposits', 'Others'];
     expect(investingLines.reduce((sum, l) => sum + val(l), 0)).toBeCloseTo(val('Net Cash Flow From Investing Activities'), 2);
-    expect(val('Tax Paid')).toBeLessThanOrEqual(0);
+    const financingLines = ['Contribution of Capital', 'Increase / Decrease Loan', 'Dividend Paid', 'Interest Expenses'];
+    expect(financingLines.reduce((sum, l) => sum + row(rows.slice(rows.findIndex((r) => r.label === 'C. Cash Flow From Financing Activities')), l).current!, 0)).toBeCloseTo(
+      val('Net Cash Flow From Financing Activities'),
+      2
+    );
+    expect(val('Less: Income Tax Paid')).toBeLessThanOrEqual(0);
     expect(val('Opening Balance of Cash & Bank Balance') + val('Increase / Decrease in Net Cash Flow (A+B+C)')).toBeCloseTo(
       val('Closing Balance of Cash & Bank Balance'),
       2
@@ -273,5 +286,19 @@ describe('bank overdraft and short-term loan', () => {
     const n311 = d3Notes(data, report, f).find((n) => n.id === '3.11')!.rows;
     const at = (label: string) => n311.find((r) => r.label === label)!.current;
     expect([at('Salary TDS Payable'), at('TDS on Transportation'), at('House Rent TDS Payable')]).toEqual([1_100, 220, 330]);
+  });
+});
+
+describe('policy 2.2.4 rates of depreciation', () => {
+  it('lists every asset type at the Income Tax Act block rate, whatever assets the client has', () => {
+    expect(NFRS_DEPRECIATION_RATES.map((r) => `${r.name} ${r.rate}`)).toEqual([
+      'Building 5',
+      'Plant and Machinery 15',
+      'Furniture and Fixtures 25',
+      'Office Equipment 25',
+      'Motor Vehicles 20',
+      'Computer Accessories 25',
+      'Other Assets 15',
+    ]);
   });
 });

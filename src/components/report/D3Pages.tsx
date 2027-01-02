@@ -8,7 +8,7 @@ import {
   D3Row,
   d3CashFlow,
   d3CashFlowRows,
-  d3DepreciationRates,
+  NFRS_DEPRECIATION_RATES,
   d3EquityRows,
   d3FinancialPositionRows,
   d3IncomeRows,
@@ -220,7 +220,7 @@ const PolicyList: React.FC<{ items: Policy[] }> = ({ items }) => (
 export const D3PolicyNotesPage: React.FC<D3PageProps> = (p) => {
   const { client } = p.data;
   const standard = client.accountingStandard || 'NFRS for MEs (Nepal Financial Reporting Standard for Micro Entities)';
-  const rates = d3DepreciationRates(p.data);
+  const rates = NFRS_DEPRECIATION_RATES;
   const basis: Policy[] = [
     { id: '2.1.1', title: 'Statement of Compliance', text: `The financial statements have been prepared in accordance with ${standard}.` },
     { id: '2.1.2', title: 'Basis of Measurement', text: 'The financial statements have been prepared on the historical cost basis, except investments held for trading, which are measured at fair value.' },

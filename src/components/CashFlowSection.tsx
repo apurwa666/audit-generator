@@ -76,7 +76,8 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
 
   const currentFields: FieldDef[] = [
     { key: 'otherCurrentAssetsChange', label: 'Increase/Decrease in other current assets', signed: true, hint: 'Negative for an increase' },
-    { key: 'taxPaid', label: 'Tax Paid (कर भुक्तानी)', hint: 'Amount paid; shown in brackets' },
+    // NFRS works tax paid out itself (last year's tax liability).
+    ...(isD3 ? [] : [{ key: 'taxPaid', label: 'Tax Paid (कर भुक्तानी)', hint: 'Amount paid; shown in brackets' } as FieldDef]),
     { key: 'loansChange', label: 'Increase/Decrease in Loans (investing)', signed: true, hint: signedHint },
     { key: 'depositsChange', label: 'Increase/Decrease in Deposits (investing)', signed: true, hint: signedHint },
     { key: 'investment', label: 'Investment', signed: true, hint: signedHint },
@@ -118,14 +119,14 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
   ];
 
   const d3PreviousFields: FieldDef[] = [
-    { key: 'previousYearReceivablesChange', label: 'Increase/Decrease in Current Assets (receivables)', signed: true, hint: 'Negative for an increase' },
+    { key: 'previousYearReceivablesChange', label: 'Increase/Decrease in Current Assets (receivables and investments)', signed: true, hint: 'Negative for an increase' },
     { key: 'previousYearInventoriesChange', label: 'Increase/Decrease in Stock', signed: true, hint: 'Negative for an increase' },
-    { key: 'previousYearPayablesChange', label: 'Increase/Decrease in Current Liabilities (payables)', signed: true, hint: 'Negative for a decrease' },
+    { key: 'previousYearPayablesChange', label: 'Increase/Decrease in Current Liabilities (payables)', signed: true, hint: 'Excluding the tax liability. Negative for a decrease' },
     { key: 'previousYearProvisionsChange', label: 'Increase/Decrease in Provisions (part of current liabilities)', signed: true, hint: 'Negative for a decrease' },
     { key: 'previousYearOtherLiabilitiesChange', label: 'Increase/Decrease in Other Liabilities (part of current liabilities)', signed: true, hint: 'Negative for a decrease' },
     { key: 'previousYearTaxPaid', label: 'Income Tax Paid', hint: 'Amount paid; shown in brackets' },
     { key: 'previousYearSaleOfFixedAssets', label: 'Sale of Fixed Assets' },
-    { key: 'previousYearInvestment', label: 'Increase/Decrease in Investments, Loans or Deposits', signed: true, hint: signedHint },
+    { key: 'previousYearInvestment', label: 'Increase/Decrease in Loans or Deposits (investing)', signed: true, hint: signedHint },
     { key: 'previousYearPurchaseOfFixedAssets', label: 'Purchase of Fixed Assets', hint: 'Amount paid; shown in brackets' },
     {
       key: 'previousYearCapitalChange',
@@ -135,7 +136,7 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
       hint: 'Left empty, the previous year’s additional investment is used',
     },
     { key: 'previousYearLoanChange', label: 'Increase/Decrease in Long Term Loan', signed: true, hint: 'Negative for a repayment' },
-    { key: 'previousYearShortTermBorrowingsChange', label: 'Increase/Decrease in Short Term Loan', signed: true, hint: 'Overdraft; negative for a repayment' },
+    { key: 'previousYearShortTermBorrowingsChange', label: 'Increase/Decrease in Short Term Loan', signed: true, hint: 'Part of current liabilities; negative for a repayment' },
     {
       key: 'previousYearOpeningCash',
       label: `Cash & Cash Equivalents at the start of F.Y. ${prevFY}`,
@@ -145,10 +146,13 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
 
   const calculatedNow: [string, number][] = isD3
     ? [
-        ['Increase/Decrease In Accounts Receivable', (current as D3CashFlowYear).receivablesChange],
-        ['Increase/Decrease In Inventories', (current as D3CashFlowYear).inventoriesChange],
-        ['Increase/Decrease In Accounts Payable', (current as D3CashFlowYear).payablesChange],
-        ['Increase/Decrease In Provisions', (current as D3CashFlowYear).provisionsChange],
+        ['Increase/Decrease in Current Assets (receivables and investments)', (current as D3CashFlowYear).receivablesChange],
+        ['Increase/Decrease in Stock', (current as D3CashFlowYear).inventoriesChange],
+        [
+          'Increase/Decrease in Current Liabilities (payables, provisions and short-term loans)',
+          (current as D3CashFlowYear).payablesChange + (current as D3CashFlowYear).provisionsChange + (current as D3CashFlowYear).shortTermBorrowings,
+        ],
+        ["Income Tax Paid (last year's tax liability)", (current as D3CashFlowYear).incomeTaxPaid],
       ]
     : [
         ['Increase/Decrease in Current Assets (excluding cash)', (current as CashFlowYear).currentAssetsChange],
@@ -186,9 +190,9 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ data, report, 
   const d3SummaryRows: [string, (y: D3CashFlowYear) => number, boolean?][] = [
     ['Profit before tax', (y) => y.profitBeforeTax],
     ['Cash flow before change in working capital', (y) => y.profitBeforeTax + y.depreciation + y.amortisation + y.inventoryProvisions + y.securitiesLosses + y.interestExpense + y.interestIncome + y.saleOfPpeLosses, true],
-    ['Change in working capital and interest paid', (y) => y.receivablesChange + y.payablesChange + y.provisionsChange + y.otherLiabilitiesChange + y.inventoriesChange + y.interestPaid],
+    ['Change in working capital and interest paid', (y) => y.receivablesChange + y.payablesChange + y.provisionsChange + y.otherLiabilitiesChange + y.shortTermBorrowings + y.inventoriesChange + y.interestPaid],
+    ['Less: income tax paid', (y) => y.incomeTaxPaid],
     ['Net cash flow from operating activities', (y) => y.operating, true],
-    ['Tax paid (shown under investing)', (y) => y.incomeTaxPaid],
     ['Net cash flow from investing activities', (y) => y.investing, true],
     ['Net cash flow from financing activities', (y) => y.financing, true],
     ['Net increase/(decrease) in cash', (y) => y.netIncrease, true],

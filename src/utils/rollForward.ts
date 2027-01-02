@@ -36,8 +36,6 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
   const d3Current = d3CashFlow(data, report, d3Figures).current;
   const d3 = data.d3 ?? {};
   const isD3 = data.auditTemplateType === 'NFRS';
-  // NFRS shows current investments under investing; D2 counts them with the other current assets.
-  const investmentsChange = d3Figures.investments.previous - d3Figures.investments.current;
 
   const nextFY = nextFiscalYear(data.client.currentFiscalYear);
   const blank = BLANK_AUDIT_TEMPLATE;
@@ -200,15 +198,20 @@ export function rollForwardToNextYear(data: AuditData, report: CalculatedReport)
     // This year's loss adjustment and cash flow become the previous-year column.
     priorYearLossAdjustment: { current: 0, previousYear: data.priorYearLossAdjustment?.current || 0 },
     cashFlowInputs: {
-      previousYearCurrentAssetsChange: round2(report.cashFlow.current.currentAssetsChange - (isD3 ? investmentsChange : 0)),
+      previousYearCurrentAssetsChange: round2(report.cashFlow.current.currentAssetsChange),
       previousYearCurrentLiabilitiesChange: round2(report.cashFlow.current.currentLiabilitiesChange),
       previousYearOtherCurrentAssetsChange: round2(report.cashFlow.current.otherCurrentAssetsChange),
-      previousYearTaxPaid: round2(-report.cashFlow.current.taxPaid),
+      previousYearTaxPaid: round2(-(isD3 ? d3Current.incomeTaxPaid : report.cashFlow.current.taxPaid)),
       previousYearPurchaseOfFixedAssets: round2(-report.cashFlow.current.purchaseOfFixedAssets),
       previousYearSaleOfFixedAssets: round2(report.cashFlow.current.saleOfFixedAssets),
       previousYearLoansChange: round2(report.cashFlow.current.loansChange),
       previousYearDepositsChange: round2(report.cashFlow.current.depositsChange),
-      previousYearInvestment: round2(report.cashFlow.current.investment + (isD3 ? investmentsChange : 0)),
+      // NFRS: the investing "loans or deposits" line also carries investment property and non-current receivables.
+      previousYearInvestment: round2(
+        isD3
+          ? d3Current.investmentsLoansDeposits - report.cashFlow.current.loansChange - report.cashFlow.current.depositsChange
+          : report.cashFlow.current.investment
+      ),
       previousYearCapitalChange: round2(report.cashFlow.current.capitalChange),
       previousYearLoanChange: round2(report.cashFlow.current.loanChange),
       previousYearOpeningCash: round2(report.cashFlow.current.openingCash),

@@ -38,27 +38,29 @@ export interface D3CashFlowYear {
   interestExpense: number;
   securitiesLosses: number;
   saleOfPpeLosses: number;
+  /** Change in receivables and current investments (+ = cash in). */
   receivablesChange: number;
   inventoriesChange: number;
   payablesChange: number;
   provisionsChange: number;
   otherLiabilitiesChange: number;
   cashGenerated: number;
-  incomeTaxPaid: number; // negative; shown under investing, as in the NFRS sample layout
+  incomeTaxPaid: number; // negative; operating: last year's tax liability, settled this year
   interestPaid: number; // negative
   operating: number;
   /** Proceeds from fixed assets sold. */
   saleOfPpe: number;
-  /** Net change in investments, investment property, loans and deposits (+ = cash in). */
+  /** Net change in investment property, non-current receivables, loans and deposits (+ = cash in). */
   investmentsLoansDeposits: number;
   interestDividendReceived: number;
   acquisitionOfPpe: number; // negative
   investing: number;
   equityIssued: number;
   nonCurrentBorrowings: number;
+  /** Change in current loans and borrowings (Note 3.10); part of the current-liabilities change. */
   shortTermBorrowings: number;
   governmentLoans: number;
-  dividendsPaid: number; // negative (proprietor's drawings)
+  dividendsPaid: number; // negative (dividend / proprietor's drawings)
   financing: number;
   netIncrease: number;
   openingCash: number;
@@ -306,7 +308,15 @@ export function d3EquityRows(data: AuditData, report: CalculatedReport, f: D3Fig
   ];
 }
 
-/** Cash flow statement in the NFRS layout, both years. The current year is worked out from the balance sheet. */
+/**
+ * Cash flow statement in the NFRS layout, both years. The current year is worked out from the balance sheet,
+ * following the NFRS cash flow working sheet:
+ * - change in current assets = receivables + current investments (previous − current);
+ * - change in current liabilities = trade and other payables + current loans and borrowings (current − previous),
+ *   leaving out the income tax liability;
+ * - income tax paid = last year's income tax liability, in operating;
+ * - financing = capital contributed + change in non-current loans − dividends / drawings.
+ */
 export function d3CashFlow(data: AuditData, report: CalculatedReport, f: D3Figures): { current: D3CashFlowYear; previous: D3CashFlowYear } {
   const cf = data.cashFlowInputs ?? {};
   const d3 = data.d3 ?? {};
@@ -325,10 +335,10 @@ export function d3CashFlow(data: AuditData, report: CalculatedReport, f: D3Figur
       y.profitBeforeTax + y.depreciation + y.amortisation + y.inventoryProvisions + y.interestIncome + y.interestExpense +
       y.securitiesLosses + y.saleOfPpeLosses + y.receivablesChange + y.inventoriesChange + y.payablesChange +
       y.provisionsChange + y.otherLiabilitiesChange;
-    // Sample layout: interest paid in operating, income tax paid under investing.
-    const operating = cashGenerated + y.interestPaid;
-    const investing = y.saleOfPpe + y.investmentsLoansDeposits + y.interestDividendReceived + y.acquisitionOfPpe + y.incomeTaxPaid;
-    const financing = y.equityIssued + y.nonCurrentBorrowings + y.shortTermBorrowings + y.governmentLoans + y.dividendsPaid;
+    // Interest paid, current loans and income tax paid are all in operating.
+    const operating = cashGenerated + y.shortTermBorrowings + y.interestPaid + y.incomeTaxPaid;
+    const investing = y.saleOfPpe + y.investmentsLoansDeposits + y.interestDividendReceived + y.acquisitionOfPpe;
+    const financing = y.equityIssued + y.nonCurrentBorrowings + y.governmentLoans + y.dividendsPaid;
     const netIncrease = operating + investing + financing;
     const closingCash = y.openingCash + netIncrease + y.exchangeDifference;
     const difference = round2(closingCash - y.balanceSheetCash);
@@ -344,17 +354,18 @@ export function d3CashFlow(data: AuditData, report: CalculatedReport, f: D3Figur
     interestExpense: f.interestExpenses.current,
     securitiesLosses: 0,
     saleOfPpeLosses: 0,
-    receivablesChange: f.receivables.previous - f.receivables.current + n(cf.otherCurrentAssetsChange),
+    receivablesChange:
+      f.receivables.previous - f.receivables.current + (f.investments.previous - f.investments.current) + n(cf.otherCurrentAssetsChange),
     inventoriesChange: f.inventories.previous - f.inventories.current,
     payablesChange: f.tradeAndOtherPayables.current - f.tradeAndOtherPayables.previous,
     provisionsChange: provisions('current') - provisions('previous'),
     otherLiabilitiesChange: 0,
-    incomeTaxPaid: -Math.abs(n(cf.taxPaid)),
+    // Last year's tax liability is paid this year.
+    incomeTaxPaid: -f.incomeTax.previous,
     interestPaid: -f.interestExpenses.current,
     saleOfPpe: disposals,
     investmentsLoansDeposits:
-      (f.investments.previous - f.investments.current) -
-      (f.investmentProperty.current - f.investmentProperty.previous) -
+      -(f.investmentProperty.current - f.investmentProperty.previous) -
       (f.nonCurrentReceivables.current - f.nonCurrentReceivables.previous) +
       n(cf.loansChange) +
       n(cf.depositsChange) +
@@ -414,7 +425,7 @@ export function d3CashFlowRows(cf: { current: D3CashFlowYear; previous: D3CashFl
   const part1 = (y: D3CashFlowYear) =>
     y.profitBeforeTax + y.depreciation + y.amortisation + y.inventoryProvisions + y.securitiesLosses + y.interestExpense + y.interestIncome + y.saleOfPpeLosses;
   const part2 = (y: D3CashFlowYear) =>
-    y.receivablesChange + y.payablesChange + y.provisionsChange + y.otherLiabilitiesChange + y.interestPaid + y.inventoriesChange;
+    y.receivablesChange + y.payablesChange + y.provisionsChange + y.otherLiabilitiesChange + y.shortTermBorrowings + y.interestPaid + y.inventoriesChange + y.incomeTaxPaid;
   return [
     heading('A. Cash From Operating Activities'),
     r('1. Profit/(Loss) Before Income Tax', (y) => y.profitBeforeTax),
@@ -427,11 +438,11 @@ export function d3CashFlowRows(cf: { current: D3CashFlowYear; previous: D3CashFl
     line('', undefined, v(part1), 'subtotal'),
     heading('2. Cash Flow Before Change in Changeable Capital', 'subheading'),
     r('Increase / Decrease in Current Assets', (y) => y.receivablesChange),
-    r('Increase / Decrease in Current Liabilities', (y) => y.payablesChange + y.provisionsChange + y.otherLiabilitiesChange),
+    r('Increase / Decrease in Current Liabilities', (y) => y.payablesChange + y.provisionsChange + y.otherLiabilitiesChange + y.shortTermBorrowings),
     r('Interest Payment', (y) => y.interestPaid),
     r('Stock', (y) => y.inventoriesChange),
     r('Profit & Loss Sale of Fixed Assets', () => 0),
-    r('Others', () => 0),
+    r('Less: Income Tax Paid', (y) => y.incomeTaxPaid),
     line('', undefined, v(part2), 'subtotal'),
     r('Net Cash Flow From Operational Activities (1+2)', (y) => y.operating, 'total'),
     heading('B. Cash Flow From Investing Activities'),
@@ -439,14 +450,13 @@ export function d3CashFlowRows(cf: { current: D3CashFlowYear; previous: D3CashFl
     r('Sales of Fixed Assets', (y) => y.saleOfPpe),
     r('Purchase of Fixed Assets', (y) => y.acquisitionOfPpe),
     r('Increase or Decrease in Loan or Deposits', (y) => y.investmentsLoansDeposits),
-    r('Tax Paid', (y) => y.incomeTaxPaid),
     r('Others', () => 0),
     r('Net Cash Flow From Investing Activities', (y) => y.investing, 'total'),
     heading('C. Cash Flow From Financing Activities'),
     r('Contribution of Capital', (y) => y.equityIssued),
     r('Increase / Decrease Loan', (y) => y.nonCurrentBorrowings + y.governmentLoans),
-    r('Others', (y) => y.shortTermBorrowings),
-    r("Proprietor's Withdrawal", (y) => y.dividendsPaid),
+    r('Dividend Paid', (y) => y.dividendsPaid),
+    r('Interest Expenses', () => 0),
     r('Net Cash Flow From Financing Activities', (y) => y.financing, 'total'),
     r('Increase / Decrease in Net Cash Flow (A+B+C)', (y) => y.netIncrease, 'subtotal'),
     r('Opening Balance of Cash & Bank Balance', (y) => y.openingCash + y.exchangeDifference),
@@ -631,11 +641,17 @@ export function d3Notes(data: AuditData, report: CalculatedReport, f: D3Figures)
   return notes.filter((note) => !optional.has(note.id) || note.rows.some((r) => r.current || r.previous));
 }
 
-/** Depreciation rates in use, for the accounting policy note (2.2.4). */
-export function d3DepreciationRates(data: AuditData): { name: string; rate: number }[] {
-  const seen = new Map<string, number>();
-  data.fixedAssets.forEach((a) => {
-    if (a.name && !seen.has(a.name)) seen.set(a.name, a.ratePercent);
-  });
-  return [...seen].map(([name, rate]) => ({ name, rate }));
-}
+/**
+ * Policy 2.2.4, the rates of depreciation: the full list, printed on every NFRS report whatever
+ * assets the client holds. Rates follow the Income Tax Act, 2058, Schedule 2 blocks
+ * (A 5%, B 25%, C 20%, D 15%).
+ */
+export const NFRS_DEPRECIATION_RATES: { name: string; rate: number }[] = [
+  { name: 'Building', rate: 5 },
+  { name: 'Plant and Machinery', rate: 15 },
+  { name: 'Furniture and Fixtures', rate: 25 },
+  { name: 'Office Equipment', rate: 25 },
+  { name: 'Motor Vehicles', rate: 20 },
+  { name: 'Computer Accessories', rate: 25 },
+  { name: 'Other Assets', rate: 15 },
+];
